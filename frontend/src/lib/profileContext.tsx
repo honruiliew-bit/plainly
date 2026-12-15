@@ -8,6 +8,7 @@ export type ProfileCtx = {
   loaded: boolean;
   setProfile: (p: Profile) => void;
   openProfile: () => void;
+  guest: boolean;
 };
 
 export const ProfileContext = createContext<ProfileCtx>({
@@ -15,6 +16,7 @@ export const ProfileContext = createContext<ProfileCtx>({
   loaded: false,
   setProfile: () => {},
   openProfile: () => {},
+  guest: false,
 });
 
 export const useProfile = () => useContext(ProfileContext);

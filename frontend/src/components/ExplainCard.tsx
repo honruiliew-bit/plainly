@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
 import type { Item } from "@/lib/types";
-import { timeAgo, readMinutes } from "@/lib/types";
+import { ideaHref, timeAgo, readMinutes } from "@/lib/types";
+import Link from "next/link";
 import DeepDive from "./DeepDive";
 
 const DOT: Record<string, string> = { good: "bg-good", bad: "bg-bad", mixed: "bg-mixed", unclear: "bg-mute" };
@@ -48,10 +49,19 @@ export default function ExplainCard({
   }
 
   return (
-    <article className="rise bg-card border border-line rounded-2xl p-5 sm:p-6" style={{ ["--i" as string]: index }}>
+    <article
+      className={`rise border-t-4 border-ink pt-4 ${open ? "lg:col-span-2" : ""}`}
+      style={{ ["--i" as string]: index }}
+    >
+      {e.concept && (
+        <Link href={ideaHref(e.concept)} className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-line px-2.5 py-1 text-xs hover:border-ink">
+          <span className="uppercase tracking-[0.14em] font-semibold text-red-ink text-[10px]">The idea</span>
+          {e.concept}
+        </Link>
+      )}
       <div className="flex items-center justify-between gap-3 mb-3">
         <div className="flex items-center gap-2 text-xs text-mute min-w-0">
-          <span className="uppercase tracking-[0.12em] font-medium">{e.topic}</span>
+          <span className="uppercase tracking-[0.14em] font-semibold text-red-ink">{e.topic}</span>
           {it.source && <span className="truncate">· {it.source}</span>}
           {it.published_at && <span className="shrink-0">· {timeAgo(it.published_at)}</span>}
           {it.match && (
@@ -74,12 +84,14 @@ export default function ExplainCard({
       </div>
 
       {it.kind === "feed" && (
-        <p className="text-sm text-mute line-through decoration-line decoration-1 mb-1.5 line-clamp-2">{it.title}</p>
+        <p className="text-sm mb-2 line-clamp-2">
+          <span className="strike">{it.title}</span>
+        </p>
       )}
-      <h3 className="font-display text-xl sm:text-2xl leading-snug tracking-tight">
+      <h3 className={`font-display opsz font-semibold leading-[1.08] tracking-[-0.02em] ${open ? "text-[34px] sm:text-[44px]" : "text-[26px] sm:text-[30px]"}`}>
         <span className="hl">{e.plain_headline}</span>
       </h3>
-      <p className="mt-3 text-[15px] leading-relaxed">{e.tldr}</p>
+      <p className="mt-3 max-w-3xl font-display text-[17px] leading-[1.55]">{e.tldr}</p>
       {it.url && (
         <a
           href={it.url}
@@ -109,7 +121,7 @@ export default function ExplainCard({
             <button
               onClick={start}
               disabled={loading}
-              className="press bg-ink text-paper rounded-full px-5 py-2.5 text-sm font-medium hover:bg-black disabled:opacity-60"
+              className="step press bg-ink text-paper rounded-full px-5 py-2.5 text-sm font-medium hover:bg-black disabled:opacity-60"
             >
               {loading ? "Writing the deep dive..." : `Read the deep dive · ${readMinutes(e)} min`}
             </button>
@@ -133,7 +145,7 @@ export default function ExplainCard({
 
 export function CardSkeleton() {
   return (
-    <div className="bg-card border border-line rounded-2xl p-6 space-y-3" aria-hidden>
+    <div className="border-t-4 border-line pt-4 space-y-3" aria-hidden>
       <div className="skeleton h-3 w-24" />
       <div className="skeleton h-6 w-4/5" />
       <div className="skeleton h-4 w-full" />

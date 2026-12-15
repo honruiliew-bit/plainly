@@ -12,6 +12,7 @@ const config: Config = {
         line: "#DDD5C4",
         marker: "#F6D94E",
         vermilion: "#E5432A",
+        "red-ink": "#B8321D",
         good: "#2F7D4F",
         bad: "#C2362B",
         mixed: "#B7791F",

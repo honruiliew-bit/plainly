@@ -1,79 +1,96 @@
 import Link from "next/link";
-import Logo from "@/components/Logo";
+import Masthead from "@/components/Masthead";
+
+const d = (ms: number) => ({ ["--d" as string]: ms });
+
+const Arrow = () => (
+  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+    <path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" strokeWidth="1.6" fill="none" />
+  </svg>
+);
+
+const HOW = [
+  ["01", "Brief", "A daily brief", "Every morning, the day's biggest money stories in about three minutes."],
+  ["02", "Feed", "A live feed", "Dozens of stories from major finance outlets, rewritten in plain words and refreshed every few minutes."],
+  ["03", "Deep dives", "The idea underneath", "Open any story or paste your own. Get the ideas underneath it and how it reaches your wallet, then ask follow-ups."],
+];
 
 export default function Home() {
   return (
     <main className="min-h-screen">
-      <header className="max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
-        <Logo />
-        <nav className="flex items-center gap-5 text-sm">
-          <Link href="/login" className="press text-mute hover:text-ink">
-            Sign in
-          </Link>
-          <Link href="/signup" className="press bg-ink text-paper rounded-full px-4 py-2 font-medium hover:bg-black">
-            Get started
-          </Link>
-        </nav>
-      </header>
+      <Masthead size="hero">
+        <Link href="/login" className="u text-paper/80 hover:text-paper">
+          Sign in
+        </Link>
+        <Link href="/signup" className="step bg-vermilion text-white rounded-full px-4 py-2 font-medium hover:bg-[#D53A22]">
+          Get started
+        </Link>
+      </Masthead>
 
-      <section className="max-w-5xl mx-auto px-6 pt-12 sm:pt-20 pb-16 grid lg:grid-cols-[1.1fr_1fr] gap-12 items-center">
+      <section className="max-w-6xl mx-auto px-6 pt-10 sm:pt-14 pb-16 grid lg:grid-cols-[minmax(0,1fr)_340px] gap-12">
         <div>
-          <h1 className="font-display text-5xl sm:text-6xl leading-[1.02] tracking-tight">
-            The news assumes you already know the <span className="hl">basics</span>.
-          </h1>
-          <p className="mt-6 text-lg text-mute max-w-md leading-relaxed">
-            Plainly turns rate decisions, bond moves and jobs reports into what happened, how it works, and what it
-            does to your rent, loans and savings.
+          <p className="up text-sm leading-relaxed" style={d(420)}>
+            <span className="text-[11px] uppercase tracking-[0.14em] font-semibold text-mute mr-2">What the papers said</span>
+            <span className="strike strike-in" style={d(700)}>
+              Fed holds benchmark rate steady, signals data-dependent path as 10-year yield curve steepens
+            </span>
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/signup" className="press bg-vermilion text-white rounded-full px-6 py-3 font-medium hover:brightness-95">
-              Explain a headline
-            </Link>
-            <a href="#how" className="press border border-ink/20 rounded-full px-6 py-3 font-medium hover:border-ink">
-              How it works
-            </a>
-          </div>
+          <h1 className="mt-5 font-display opsz font-extrabold text-[clamp(60px,9vw,128px)] leading-[0.92] tracking-[-0.04em]">
+            <span className="ln"><span style={d(500)}>Borrowing</span></span>
+            <span className="ln"><span style={d(580)}>won&apos;t get</span></span>
+            <span className="ln">
+              <span style={d(660)}>
+                <span className="hl hl-in" style={d(1250)}>cheaper yet.</span>
+              </span>
+            </span>
+          </h1>
         </div>
 
-        <div className="relative">
-          <div className="bg-card border border-line rounded-2xl p-6 rotate-[1.2deg] shadow-[0_24px_40px_-28px_rgba(22,19,14,0.5)]">
-            <p className="text-xs uppercase tracking-[0.12em] text-mute mb-3">Before</p>
-            <p className="text-sm text-mute line-through decoration-line">
-              Fed holds benchmark rate steady, signals data-dependent path as 10-year yield curve steepens
-            </p>
-            <p className="text-xs uppercase tracking-[0.12em] text-mute mt-6 mb-3">Plainly</p>
-            <p className="font-display text-2xl leading-snug">
-              <span className="hl">Borrowing will not get cheaper yet.</span>
-            </p>
-            <ul className="mt-4 space-y-2 text-[15px] leading-relaxed">
-              <li className="flex gap-3">
-                <span className="mt-[7px] h-2 w-2 rounded-full bg-bad shrink-0" />
-                <span><strong>Mortgage shoppers.</strong> Rates stay near today&apos;s level.</span>
-              </li>
-              <li className="flex gap-3">
-                <span className="mt-[7px] h-2 w-2 rounded-full bg-good shrink-0" />
-                <span><strong>Savers.</strong> High-yield accounts keep paying well.</span>
-              </li>
-            </ul>
-          </div>
+        <div className="up self-end border-t-[6px] border-ink pt-4" style={d(900)}>
+          <p className="font-display text-[17px] leading-[1.6]">
+            That is the kind of headline Plainly rewrites. Every finance story becomes what happened, how it works, and
+            what it does to your rent, loans and savings.
+          </p>
+          <ul className="mt-5 pt-4 border-t border-line space-y-2.5 text-[15px]">
+            <li className="flex gap-3">
+              <span className="mt-[7px] h-2 w-2 rounded-full bg-bad shrink-0" />
+              <span><strong>Mortgage shoppers.</strong> Rates stay near today&apos;s level.</span>
+            </li>
+            <li className="flex gap-3">
+              <span className="mt-[7px] h-2 w-2 rounded-full bg-good shrink-0" />
+              <span><strong>Savers.</strong> High-yield accounts keep paying well.</span>
+            </li>
+          </ul>
+          <Link href="/dashboard" className="step mt-6 flex items-center justify-center gap-2 bg-ink text-paper rounded-full py-3.5 font-medium hover:bg-black">
+            Read today&apos;s stories <Arrow />
+          </Link>
+          <Link href="/signup" className="step mt-2.5 flex items-center justify-center rounded-full py-3.5 font-medium border border-ink/25 hover:border-ink">
+            Explain a headline
+          </Link>
         </div>
       </section>
 
-      <section id="how" className="border-t border-line">
-        <div className="max-w-5xl mx-auto px-6 py-14 grid sm:grid-cols-3 gap-8">
-          {[
-            ["1", "A live feed", "Dozens of stories from major finance outlets, rewritten in plain words and refreshed every few minutes."],
-            ["2", "Deep dives", "Open any story or paste your own. Get the ideas underneath it and how it reaches your wallet, then ask follow-ups."],
-            ["3", "A daily brief", "Every morning, the day's biggest money stories in about three minutes."],
-          ].map(([n, t, d]) => (
-            <div key={n}>
-              <p className="font-display text-3xl text-vermilion">{n}</p>
-              <h2 className="mt-2 font-semibold">{t}</h2>
-              <p className="mt-1 text-mute text-[15px] leading-relaxed">{d}</p>
+      <section id="how" className="max-w-6xl mx-auto px-6 pb-20">
+        <div className="grid sm:grid-cols-3 gap-8">
+          {HOW.map(([n, kick, t, body], i) => (
+            <div key={n} className="up border-t-4 border-ink pt-4" style={d(1050 + i * 60)}>
+              <p className="font-display opsz font-extrabold text-[44px] leading-none tracking-[-0.03em] text-vermilion">{n}</p>
+              <p className="mt-3 text-[11px] uppercase tracking-[0.14em] font-semibold text-mute">{kick}</p>
+              <h2 className="mt-1.5 font-display text-[22px] font-semibold leading-tight tracking-[-0.01em]">{t}</h2>
+              <p className="mt-2 text-mute text-[15px] leading-relaxed">{body}</p>
             </div>
           ))}
         </div>
       </section>
+
+      <footer className="border-t border-ink">
+        <div className="max-w-6xl mx-auto px-6 py-6 flex flex-wrap items-center justify-between gap-3 text-sm text-mute">
+          <span className="font-display text-xl text-ink tracking-tight">
+            Plain<span className="text-vermilion">ly</span>
+          </span>
+          <span>Information, never financial advice.</span>
+        </div>
+      </footer>
     </main>
   );
 }

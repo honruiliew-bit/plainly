@@ -91,3 +91,55 @@ body {
     transition: none;
   }
 }
+
+/* ── Newspaper motion layer ───────────────────────────────────────────────
+   Entrances run once on first paint (masthead, landing hero). Hover moves
+   only for fine pointers. Transform, opacity and background-size only. */
+:root {
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.opsz { font-variation-settings: "opsz" 144; }
+
+/* a headline line rising out of its mask */
+.ln { display: block; overflow: hidden; padding-bottom: 0.1em; margin-bottom: -0.1em; }
+.ln > span { display: inline-block; animation: ln-rise 700ms var(--ease-enter) both; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes ln-rise { from { transform: translateY(105%); } }
+/* supporting text fading up after the headline */
+.up { animation: up 520ms var(--ease-enter) both; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes up { from { opacity: 0; transform: translateY(12px); } }
+/* a rule drawing left to right */
+.draw { transform-origin: left; animation: draw 900ms var(--ease-enter) both; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes draw { from { transform: scaleX(0); } }
+/* the original headline struck through, line by line */
+.strike {
+  color: #6b6558;
+  background: linear-gradient(currentColor, currentColor) 0 58% / 100% 1.5px no-repeat;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.strike-in { animation: cross 600ms var(--ease-enter) both; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes cross { from { background-size: 0 1.5px; } }
+/* the marker sweeping across */
+.hl-in { background-repeat: no-repeat; background-size: 100% 100%; animation: sweep 700ms var(--ease-ui) both; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes sweep { from { background-size: 0% 100%; } }
+
+/* drop cap on the first paragraph */
+.dropcap p:first-child::first-letter {
+  float: left; font-family: var(--font-display), Georgia, serif; font-weight: 600;
+  font-size: 3.6em; line-height: 0.8; margin: 0.08em 0.1em 0 0; color: #e5432a;
+}
+
+/* links draw their underline; buttons step up and sink on press */
+.u { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 150ms var(--ease-ui); }
+.step { transition: transform 150ms var(--ease-ui), background-color 150ms var(--ease-ui), border-color 150ms var(--ease-ui), color 150ms var(--ease-ui); }
+.step:active { transform: translateY(1px) scale(0.985); transition-duration: 90ms; }
+.step svg { transition: transform 150ms var(--ease-ui); }
+@media (hover: hover) and (pointer: fine) {
+  a:hover .u, .u:hover { background-size: 100% 1px; }
+  .step:hover { transform: translateY(-1px); }
+  .step:hover svg { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ln > span, .up, .draw, .strike-in, .hl-in, .rise { animation: none !important; }
+}

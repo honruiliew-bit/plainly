@@ -90,17 +90,25 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
 
 
+optional_security = HTTPBearer(auto_error=False)
+
+
+async def optional_user(credentials: HTTPAuthorizationCredentials = Depends(optional_security)):
+    """None for guests. A bad token is still a 401, so a stale session is not silently treated as a guest."""
+    return await get_current_user(credentials) if credentials else None
+
+
 # ── Rate limits (in memory, per process) ──────────────────────────────────────
 _hits: dict[str, deque] = defaultdict(deque)
 
 
-def limit(bucket: str, max_calls: int, window: int):
+def limit(bucket: str, max_calls: int, window: int, detail: str = "Slow down. Try again in a few minutes."):
     now = time.time()
     q = _hits[bucket]
     while q and q[0] < now - window:
         q.popleft()
     if len(q) >= max_calls:
-        raise HTTPException(status_code=429, detail="Slow down. Try again in a few minutes.")
+        raise HTTPException(status_code=429, detail=detail)
     q.append(now)
 
 
@@ -119,6 +127,7 @@ def shape(row: dict) -> dict:
     }
 
 
+OVER_BUDGET = "Plainly has written all it can for today. Stories already explained still open. New ones are back tomorrow."
 V = f"v{ex.LESSON_VERSION}"
 LESSON_FILTER = {"payload->>lesson_v": f"eq.{ex.LESSON_VERSION}"}
 
@@ -150,13 +159,13 @@ async def interest_counts(uid: str) -> dict[str, int]:
 
 
 @app.get("/feed")
-async def feed(limit_n: int = 20, topic: str | None = None, sort: str = "latest", user=Depends(get_current_user)):
+async def feed(limit_n: int = 20, topic: str | None = None, sort: str = "latest", user=Depends(optional_user)):
     params = {"kind": "eq.feed", "order": "published_at.desc.nullslast", "limit": str(min(limit_n, 100)), **LESSON_FILTER}
     if topic:
         params["payload->>topic"] = f"eq.{topic}"
     rows = await store.select("explainers", params)
     items = [shape(r) for r in rows]
-    if sort == "foryou":
+    if sort == "foryou" and user:
         counts = await interest_counts(user.get("sub"))
         total = sum(counts.values())
         if total:
@@ -230,6 +239,8 @@ async def personal(body: PersonalIn, user=Depends(get_current_user)):
     limit(f"pers:{uid}", 30, 3600)
     try:
         payload = await ex.personal_impact(rows[0]["payload"], rows[0]["title"], profile)
+    except ex.OverBudget:
+        raise HTTPException(503, OVER_BUDGET)
     except Exception as e:
         print("[claude error]", repr(e), flush=True)
         raise HTTPException(502, "Could not tailor that just now. Try again.")
@@ -292,6 +303,8 @@ async def explain(body: ExplainIn, user=Depends(get_current_user)):
 
     try:
         payload = await ex.explain_text(title, text)
+    except ex.OverBudget:
+        raise HTTPException(503, OVER_BUDGET)
     except Exception as e:
         print("[claude error]", repr(e), flush=True)
         raise HTTPException(502, "The explainer is busy. Try again in a moment.")
@@ -307,6 +320,7 @@ async def explain(body: ExplainIn, user=Depends(get_current_user)):
         },
         on_conflict="key",
     )
+    await store.upsert("saved_items", {"user_id": uid, "key": key}, on_conflict="user_id,key")
     return shape(row)
 
 
@@ -325,6 +339,8 @@ async def ask(body: AskIn, user=Depends(get_current_user)):
         raise HTTPException(404, "Explainer not found.")
     try:
         answer = await ex.answer_followup(rows[0]["payload"], body.question.strip(), body.history)
+    except ex.OverBudget:
+        raise HTTPException(503, OVER_BUDGET)
     except Exception as e:
         print("[claude error]", repr(e), flush=True)
         raise HTTPException(502, "Could not answer just now. Try again.")
@@ -336,7 +352,7 @@ class DeepIn(BaseModel):
 
 
 @app.post("/deepdive")
-async def deepdive(body: DeepIn, user=Depends(get_current_user)):
+async def deepdive(body: DeepIn, request: Request, user=Depends(optional_user)):
     """Writes the full deep dive for a feed story the first time anyone opens it, then caches it."""
     rows = await store.select("explainers", {"key": f"eq.{body.id}", "limit": "1"})
     if not rows:
@@ -344,10 +360,17 @@ async def deepdive(body: DeepIn, user=Depends(get_current_user)):
     row = rows[0]
     if row["payload"].get("sections"):
         return shape(row)
-    limit(f"deep:{user.get('sub')}", 20, 3600)
+    if user:
+        limit(f"deep:{user.get('sub')}", 20, 3600)
+    else:
+        msg = "Guests can open a few new deep dives an hour. Sign up free to keep reading, or open one that is already written."
+        limit(f"guest-deep:{request.client.host if request.client else 'x'}", 3, 3600, msg)
+        limit("guest-deep-all", 30, 3600, msg)
     src = row["payload"].get("source_text") or row["title"]
     try:
         deep = await ex.explain_text(row["title"], src)
+    except ex.OverBudget:
+        raise HTTPException(503, OVER_BUDGET)
     except Exception as e:
         print("[claude error]", repr(e), flush=True)
         raise HTTPException(502, "The explainer is busy. Try again in a moment.")
@@ -474,7 +497,8 @@ async def auto_loop():
     while True:
         try:
             print("[auto] refresh:", await run_refresh(40))
-            print("[auto] brief:", await make_brief())
+            if datetime.now(timezone.utc).hour >= BRIEF_HOUR_UTC:
+                print("[auto] briefing:", bool(await get_or_make_briefing(None, None, {})))
         except Exception as e:  # never let the loop die
             print("[auto] error:", repr(e))
         await asyncio.sleep(max(1, REFRESH_MINUTES) * 60)
@@ -497,7 +521,79 @@ async def brief_generate(force: bool = False, x_cron_secret: str | None = Header
     return await make_brief(force)
 
 
+# ── Briefing: one per reader per day, a short story round one idea ───────────
+_briefing_busy: set[str] = set()  # shortcut: in memory, so two replicas could write the same briefing twice; fine on one
+
+
+async def get_or_make_briefing(uid: str | None, profile: dict | None, counts: dict[str, int]) -> dict | None:
+    now = datetime.now(timezone.utc)
+    key = f"briefing-{now.date().isoformat()}-{uid or 'general'}"
+    hit = await store.select("explainers", {"key": f"eq.{key}", "limit": "1"})
+    if hit:
+        return hit[0]
+    if key in _briefing_busy:
+        raise HTTPException(409, "Your briefing is being written. Try again in a few seconds.")
+    since = (now - timedelta(hours=36)).isoformat()
+    rows = await store.select(
+        "explainers",
+        {"kind": "eq.feed", "published_at": f"gte.{since}", "order": "published_at.desc", "limit": "40", **LESSON_FILTER},
+    )
+    if len(rows) < 5:
+        return None
+    _briefing_busy.add(key)
+    try:
+        payload = await ex.briefing_text([r["payload"] for r in rows], profile, counts)
+    finally:
+        _briefing_busy.discard(key)
+    items = []
+    for it in payload.get("items", []):
+        n = it.pop("story", None)
+        if isinstance(n, int) and 1 <= n <= len(rows) and all(i["id"] != rows[n - 1]["key"] for i in items):
+            items.append({**it, "id": rows[n - 1]["key"]})
+    payload["items"] = items
+    return await store.upsert(
+        "explainers",
+        {"key": key, "kind": "brief", "title": payload.get("headline", "Your briefing"), "published_at": now.isoformat(), "payload": payload, "user_id": uid},
+        on_conflict="key",
+    )
+
+
+@app.get("/briefing")
+async def briefing(user=Depends(optional_user)):
+    uid = user.get("sub") if user else None
+    profile, counts = None, {}
+    if uid:
+        prof = await store.select("profiles", {"user_id": f"eq.{uid}", "limit": "1"})
+        profile = prof[0]["data"] if prof else None
+        counts = await interest_counts(uid)
+    personal = bool(uid and (profile or counts))
+    try:
+        row = await get_or_make_briefing(uid if personal else None, profile, counts)
+    except ex.OverBudget:
+        if not personal:
+            raise HTTPException(503, OVER_BUDGET)
+        personal = False  # out of budget for new writing today: fall back to the general briefing if it exists
+        hit = await store.select("explainers", {"key": f"eq.briefing-{datetime.now(timezone.utc).date().isoformat()}-general", "limit": "1"})
+        row = hit[0] if hit else None
+    except HTTPException:
+        raise
+    except Exception as e:
+        print("[claude error]", repr(e), flush=True)
+        raise HTTPException(502, "Could not write your briefing just now. Try again.")
+    if not row:
+        return {"briefing": None, "personal": personal, "stories": []}
+    ids = [it["id"] for it in row["payload"].get("items", [])]
+    found = await store.select("explainers", {"key": f"in.({','.join(ids)})"}) if ids else []
+    by_key = {r["key"]: r for r in found}
+    return {"briefing": shape(row), "personal": personal, "stories": [shape(by_key[k]) for k in ids if k in by_key]}
+
+
+@app.get("/ideas")
+async def ideas():
+    return {"ideas": ex.IDEAS}
+
+
 @app.get("/brief")
-async def latest_brief(user=Depends(get_current_user)):
-    rows = await store.select("explainers", {"kind": "eq.brief", "order": "published_at.desc", "limit": "1"})
+async def latest_brief(user=Depends(optional_user)):
+    rows = await store.select("explainers", {"kind": "eq.brief", "user_id": "is.null", "order": "published_at.desc", "limit": "1"})
     return {"brief": shape(rows[0]) if rows else None}

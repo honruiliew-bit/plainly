@@ -31,7 +31,7 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   // Public routes — no auth required. Add feature routes here as they're built.
-  const PUBLIC_PATHS = ["/", "/login", "/signup", "/embed"];
+  const PUBLIC_PATHS = ["/", "/login", "/signup", "/embed", "/dashboard"];
   const isPublic = PUBLIC_PATHS.some(
     (p) =>
       request.nextUrl.pathname === p ||

@@ -28,7 +28,7 @@ Plainly turns finance headlines into what happened, how it works, and who it aff
 ## Setup
 
 1. Create a Supabase project. Copy the URL, anon key and service role key.
-2. Run `supabase/migrations/001_explainers.sql`, then `002_brief_and_skip.sql`, then `003_saved_items.sql` in the Supabase SQL editor, in that order.
+2. Run `supabase/migrations/001_explainers.sql`, then `002_brief_and_skip.sql`, then `003_saved_items.sql`, then `004_profiles.sql` in the Supabase SQL editor, in that order.
 3. `cp frontend/.env.local.example frontend/.env.local` and fill it in.
 4. `cp backend/.env.example backend/.env` and fill it in. You need an `ANTHROPIC_API_KEY` and a `CRON_SECRET` (any long random string).
 5. Backend: `cd backend && pip install -r requirements.txt && uvicorn main:app --reload`
@@ -49,5 +49,5 @@ In Supabase Auth settings, turn off "Confirm email" for the demo so sign-up logs
 ## Notes
 
 - Explanations are AI generated from headline and summary text. The UI says so and says they are not financial advice.
-- The model defaults to `claude-haiku-4-5` for speed and cost. Change `ANTHROPIC_MODEL` to upgrade.
+- The model defaults to `claude-haiku-4-5` for speed and cost. Change `ANTHROPIC_MODEL` to upgrade, and update `PRICE_IN_PER_MTOK` and `PRICE_OUT_PER_MTOK` to match. `DAILY_CLAUDE_USD` (default 5) stops all Claude calls for the rest of the UTC day once reached.
 - Some RSS feeds block server IPs now and then. Failures are skipped silently, so check the `/refresh` response counts if the feed stays empty.

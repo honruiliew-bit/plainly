@@ -5,6 +5,8 @@ import { apiFetch } from "@/lib/api";
 import type { Item } from "@/lib/types";
 import Rich from "./Rich";
 import PersonalImpact from "./PersonalImpact";
+import Link from "next/link";
+import { useProfile } from "@/lib/profileContext";
 
 const DOT: Record<string, string> = { good: "bg-good", bad: "bg-bad", mixed: "bg-mixed", unclear: "bg-mute" };
 const LABEL: Record<string, string> = { good: "Helps", bad: "Hurts", mixed: "Mixed", unclear: "Unclear" };
@@ -17,9 +19,9 @@ export default function DeepDive({ item }: { item: Item }) {
   if (sections.length === 0) return null;
 
   return (
-    <div className="mt-6 border-t border-line pt-6">
+    <div className="mt-6 border-t border-line pt-6 max-w-3xl">
       {e.takeaways && e.takeaways.length > 0 && (
-        <div className="bg-paper border border-line rounded-2xl p-4 sm:p-5">
+        <div className="border-y-2 border-ink py-4">
           <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-vermilion mb-2">If you remember three things</p>
           <ol className="space-y-2">
             {e.takeaways.map((t, k) => (
@@ -37,12 +39,14 @@ export default function DeepDive({ item }: { item: Item }) {
       <div className="mt-8 space-y-9">
         {sections.map((s, k) => (
           <section key={k}>
-            <h4 className="font-display text-[22px] leading-snug tracking-tight mb-3">{s.heading}</h4>
-            <Rich text={s.body} />
+            <h4 className="font-display opsz text-[24px] font-semibold leading-snug tracking-[-0.01em] mb-3">{s.heading}</h4>
+            <div className={k === 0 ? "dropcap" : undefined}>
+              <Rich text={s.body} />
+            </div>
             {s.example && (
-              <div className="mt-4 border-l-4 border-marker bg-marker/15 rounded-r-xl px-4 py-3">
-                <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-mute mb-1">Example</p>
-                <p className="text-[15px] leading-relaxed">{s.example}</p>
+              <div className="mt-5 border-t-[3px] border-ink border-b border-b-ink pt-3 pb-4">
+                <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-red-ink mb-2">Example</p>
+                <p className="font-display text-[17px] leading-relaxed">{s.example}</p>
               </div>
             )}
           </section>
@@ -67,7 +71,9 @@ export default function DeepDive({ item }: { item: Item }) {
       {e.jargon.length > 0 && (
         <details className="mt-8 group">
           <summary className="press cursor-pointer text-sm font-medium select-none list-none flex items-center gap-2">
-            <span className="inline-block transition-transform duration-200 ease-out group-open:rotate-90">▸</span>
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="transition-transform duration-200 ease-out group-open:rotate-90">
+              <path d="M3 1.5 6.5 5 3 8.5" stroke="currentColor" strokeWidth="1.6" fill="none" />
+            </svg>
             Jargon, decoded
           </summary>
           <dl className="mt-3 space-y-2 pl-5">
@@ -95,6 +101,7 @@ export default function DeepDive({ item }: { item: Item }) {
 }
 
 function FollowUp({ item }: { item: Item }) {
+  const { guest } = useProfile();
   const [thread, setThread] = useState<QA[]>([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(false);
@@ -120,6 +127,19 @@ function FollowUp({ item }: { item: Item }) {
       setLoading(false);
     }
   }
+
+  if (guest)
+    return (
+      <section className="mt-9 bg-paper border border-line rounded-2xl p-4 sm:p-5">
+        <h4 className="font-display text-xl tracking-tight">Still unclear? Ask.</h4>
+        <p className="mt-2 text-[15px] leading-relaxed text-mute">
+          <Link href="/signup" className="text-ink underline underline-offset-4 decoration-line hover:decoration-ink">
+            Sign up free
+          </Link>{" "}
+          to ask your own follow-up questions about this story.
+        </p>
+      </section>
+    );
 
   return (
     <section className="mt-9 bg-paper border border-line rounded-2xl p-4 sm:p-5">

@@ -14,7 +14,26 @@ export type Explanation = {
   jargon: { term: string; meaning: string }[];
   unknowns: string;
   topic: string;
+  concept?: string;
+  importance?: number;
+  world?: boolean;
+  region?: "americas" | "europe" | "asia" | "global";
+  world_section?: "rules" | "trade" | "techpolicy" | "publicmoney" | "energy" | "conflict";
 };
+
+export type Idea = {
+  name: string;
+  group: string;
+  definition: string;
+  how: string[];
+  example: string;
+  q: string;
+  options: string[];
+  answer: number;
+  why: string;
+  related: string[];
+};
+export const ideaHref = (name: string) => `/dashboard/ideas?idea=${encodeURIComponent(name)}`;
 
 export type Item = {
   id: string;
@@ -41,6 +60,19 @@ export type BriefRow = {
   title: string;
   published_at: string | null;
   explanation: BriefPayload;
+};
+
+export type BriefingPayload = {
+  headline: string;
+  body: string;
+  idea: { name: string; definition: string; example: string };
+  items: { id: string; teaches: string }[];
+  words: string[];
+};
+export type BriefingResponse = {
+  briefing: { id: string; published_at: string | null; explanation: BriefingPayload } | null;
+  personal: boolean;
+  stories: Item[];
 };
 
 export function timeAgo(iso: string | null): string {
