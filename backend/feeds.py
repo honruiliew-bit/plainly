@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import ipaddress
+import os
 import re
 import socket
 from datetime import datetime, timezone
@@ -24,9 +25,23 @@ FEEDS = [
     ("NYT Business", "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml"),
     ("NYT Economy", "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml"),
     ("BBC Business", "http://feeds.bbci.co.uk/news/business/rss.xml"),
-    ("The Guardian", "https://www.theguardian.com/uk/business/rss"),
-    ("BLS", "https://www.bls.gov/feed/bls_latest.rss"),
+    ("NPR Economy", "https://feeds.npr.org/1017/rss.xml"),
+    ("ECB", "https://www.ecb.europa.eu/rss/press.html"),
+    ("Bank of England", "https://www.bankofengland.co.uk/rss/news"),
+    # Asia and the wider world
+    ("CNA Business", "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6936"),
+    ("CNA Asia", "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511"),
+    ("SCMP Business", "https://www.scmp.com/rss/92/feed"),
+    ("SCMP Economy", "https://www.scmp.com/rss/12/feed"),
+    ("Japan Times", "https://www.japantimes.co.jp/business/feed/"),
+    ("The Hindu Business", "https://www.thehindu.com/business/feeder/default.rss"),
+    ("ABC Australia", "https://www.abc.net.au/news/feed/51892/rss.xml"),
+    ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
+    ("France 24", "https://www.france24.com/en/business/rss"),
 ]
+GUARDIAN_RSS = ("The Guardian", "https://www.theguardian.com/uk/business/rss")  # used until a Guardian API key is set
+# Official releases are public, so their full text is fetched for the card.
+OFFICIAL = {"Federal Reserve", "ECB", "Bank of England"}
 
 TAG = re.compile(r"<[^>]+>")
 SCRIPT = re.compile(r"<(script|style|nav|footer|header|aside)[\s\S]*?</\1>", re.I)
@@ -85,8 +100,39 @@ async def _fetch_feed(source: str, url: str) -> list[dict]:
         return []
 
 
+def guardian_items(reply: dict) -> list[dict]:
+    out = []
+    for r in reply.get("response", {}).get("results", []):
+        f = r.get("fields", {})
+        out.append({
+            "source": "The Guardian",
+            "url": r["webUrl"],
+            "title": r["webTitle"],
+            "summary": clean(f.get("trailText", "")),
+            "text": f.get("bodyText", ""),
+            "published_at": datetime.fromisoformat(r["webPublicationDate"].replace("Z", "+00:00")).isoformat(),
+        })
+    return out
+
+
+async def _fetch_guardian(key: str) -> list[dict]:
+    """Full article text from the Guardian's Open Platform, free for non-commercial use."""
+    try:
+        async with httpx.AsyncClient(timeout=15) as c:
+            r = await c.get("https://content.guardianapis.com/search", params={
+                "api-key": key, "section": "business|money|world", "order-by": "newest",
+                "page-size": "30", "show-fields": "trailText,bodyText",
+            })
+            r.raise_for_status()
+        return guardian_items(r.json())
+    except Exception:
+        return []
+
+
 async def fetch_all() -> list[dict]:
-    batches = await asyncio.gather(*[_fetch_feed(s, u) for s, u in FEEDS])
+    key = os.getenv("GUARDIAN_API_KEY", "")
+    jobs = [_fetch_feed(s, u) for s, u in FEEDS] + [_fetch_guardian(key) if key else _fetch_feed(*GUARDIAN_RSS)]
+    batches = await asyncio.gather(*jobs)
     seen, items = set(), []
     for b in batches:
         for i in b:
@@ -108,6 +154,14 @@ def _is_public(host: str) -> bool:
         return False
 
 
+def page_text(html: str) -> str:
+    """The page's paragraphs, from its <main> or <article> when it has one, so site banners and cookie notices stay out."""
+    m = (re.search(r"<main[\s>][\s\S]*</main>", html, re.I) or re.search(r"<article[\s>][\s\S]*</article>", html, re.I)
+         or re.search(r"<div[^>]*id=\"article\"[\s\S]*", html, re.I))  # the Fed's pages
+    paras = re.findall(r"<p[^>]*>([\s\S]*?)</p>", m.group(0) if m else html, re.I)
+    return " ".join(c for c in (clean(x) for x in paras) if len(c) > 40)
+
+
 async def fetch_article_text(url: str) -> tuple[str, str]:
     """Returns (title, text). Blocks non-http(s) and private network targets."""
     p = urlparse(url)
@@ -124,8 +178,7 @@ async def fetch_article_text(url: str) -> tuple[str, str]:
     html = r.text[:600_000]
     m = re.search(r"<title[^>]*>([\s\S]*?)</title>", html, re.I)
     title = clean(m.group(1)) if m else ""
-    paras = re.findall(r"<p[^>]*>([\s\S]*?)</p>", html, re.I)
-    text = " ".join(clean(x) for x in paras if len(clean(x)) > 40)
+    text = page_text(html)
     if len(text) < 200:
         raise ValueError("Could not read enough text from that page. Paste the article text instead.")
     return title, text

@@ -437,8 +437,14 @@ async def run_refresh(max_new: int = 40) -> dict:
 
         async def build(key: str, i: dict) -> str:
             async with sem:
+                body = i.get("text", "")
+                if i["source"] in feeds.OFFICIAL:
+                    try:
+                        body = (await feeds.fetch_article_text(i["url"]))[1]
+                    except Exception:
+                        pass  # the RSS summary still makes a card
                 try:
-                    text = f"{i['title']}. {i['summary']}"
+                    text = f"{i['title']}. {i['summary']} {body}".strip()[:4000]
                     payload = await ex.card_text(i["title"], text)
                 except Exception:
                     return "failed"
