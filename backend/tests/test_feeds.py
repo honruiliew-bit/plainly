@@ -61,3 +61,21 @@ def test_figures_skip_missing_values():
     import figures
     obs = [{"date": "2026-12-11", "value": "."}, {"date": "2026-12-04", "value": "6.214"}]
     assert figures.line("Average 30-year mortgage rate", "{:.2f}%", obs) == "- Average 30-year mortgage rate: 6.21% (as of 2026-12-04)"
+
+
+def test_refresh_checks_known_stories_in_small_batches(api, db, monkeypatch):
+    """Hundreds of stories in one key list made the database URL too long, so refresh failed."""
+    import asyncio, main
+    items = [{"source": "X", "url": f"https://x.example/{n}", "title": f"T{n}", "summary": "", "published_at": None} for n in range(250)]
+    db.tables["explainers"] = [{"key": feeds.key_for(f"{main.V}|{i['url']}"), "kind": "skip", "payload": {}} for i in items]
+    sizes, real = [], db.select
+
+    async def spy(table, params):
+        if str(params.get("key", "")).startswith("in."):
+            sizes.append(params["key"].count(",") + 1)
+        return await real(table, params)
+
+    monkeypatch.setattr(main.store, "select", spy)
+    monkeypatch.setattr(main.feeds, "fetch_all", lambda: asyncio.sleep(0, items))
+    assert asyncio.run(main.run_refresh())["added"] == 0
+    assert sizes and max(sizes) <= 100

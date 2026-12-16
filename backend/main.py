@@ -431,8 +431,10 @@ async def run_refresh(max_new: int = 40) -> dict:
         items = await feeds.fetch_all()
         keyed = [(feeds.key_for(f"{V}|{i['url']}"), i) for i in items]
         keys = [k for k, _ in keyed]
-        existing = await store.select("explainers", {"select": "key", "key": f"in.({','.join(keys)})"}) if keys else []
-        have = {r["key"] for r in existing}
+        have: set[str] = set()
+        for n in range(0, len(keys), 100):  # in batches: one long key list makes the URL too long for the database
+            batch = await store.select("explainers", {"select": "key", "key": f"in.({','.join(keys[n:n + 100])})"})
+            have |= {r["key"] for r in batch}
         todo = [(k, i) for k, i in keyed if k not in have][:max_new]
         figs = await figures.latest() if todo else ""
         sem = asyncio.Semaphore(6)
