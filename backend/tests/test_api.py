@@ -85,3 +85,9 @@ def test_a_story_with_no_money_link_keeps_its_plain_headline(api, claude):
 
     assert card["money_topic"] == "none"
     assert card["money_headline"] == "Election held"
+
+
+def test_every_reader_prompt_forbids_advice():
+    import explain as ex
+    for name in ["SYSTEM", "ASK_SYSTEM", "CARD_SYSTEM", "BRIEF_SYSTEM", "BRIEFING_SYSTEM", "PERSONAL_SYSTEM"]:
+        assert getattr(ex, name).endswith(ex.NO_ADVICE), name
