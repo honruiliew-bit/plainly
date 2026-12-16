@@ -143,3 +143,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ln > span, .up, .draw, .strike-in, .hl-in, .rise { animation: none !important; }
 }
+
+/* No-advice notice: shown once, so it can take a moment to arrive */
+.notice-scrim { animation: notice-fade 240ms var(--ease-out) both; }
+.notice-card { animation: notice-in 280ms var(--ease-out) both; }
+@keyframes notice-fade { from { opacity: 0; } }
+@keyframes notice-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .notice-card { animation: notice-fade 200ms ease both; }
+}

@@ -13,12 +13,19 @@ export default function Page() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [ack, setAck] = useState(false);
 
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const { error } = await supabase.auth.signUp({ email, password });
+    if (!ack) {
+      setError("Please confirm you understand Plainly doesn't give financial advice.");
+      setLoading(false);
+      return;
+    }
+    // Keep a record of when they agreed, on their account.
+    const { error } = await supabase.auth.signUp({ email, password, options: { data: { no_advice_ack: new Date().toISOString() } } });
     if (error) {
       setError(error.message);
       setLoading(false);
@@ -41,8 +48,15 @@ export default function Page() {
         <form onSubmit={handleSignup} className="space-y-3">
           <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" className={field} />
           <input type="password" placeholder="Password (min 6 characters)" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" className={field} />
+          <label className="flex items-start gap-3 rounded-xl border border-line bg-paper px-4 py-3 text-[14px] leading-snug">
+            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} required className="mt-0.5 h-4 w-4 shrink-0 accent-[#16130E]" />
+            <span>
+              I understand Plainly explains what the news means and <b className="font-semibold">doesn&apos;t give financial advice</b>.
+              Decisions about my money are mine.
+            </span>
+          </label>
           {error && <p role="alert" className="text-bad text-sm">{error}</p>}
-          <button type="submit" disabled={loading} className="press w-full bg-ink text-paper rounded-xl py-3 text-[15px] font-medium hover:bg-black disabled:opacity-50">
+          <button type="submit" disabled={loading || !ack} className="press w-full bg-ink text-paper rounded-xl py-3 text-[15px] font-medium hover:bg-black disabled:opacity-50">
             {loading ? "Creating..." : "Create account"}
           </button>
         </form>
