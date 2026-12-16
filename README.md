@@ -25,7 +25,7 @@ Plainly is a learning tool for the news. It turns finance and world headlines in
 
 ## How it works
 
-- The backend refreshes itself every 8 hours, 3 times a day (`REFRESH_MINUTES`), writing up to 200 new stories each time. It pulls about 65 feeds and 4 search APIs (see below), writes a quick card for each new story with Claude, and stores it in `explainers`. Each card names its idea, importance (1 to 5), region and, for World stories, its section. Non-finance stories are stored as `skip` so they are never checked again.
+- The backend refreshes itself at 7:00, 13:00 and 19:00 New York time (`REFRESH_TIMES`, `REFRESH_TZ`). Each refresh reads every story from the last 24 hours, India stories and repeats of one event are dropped (headlines sharing most words or the same figure), one cheap Claude call picks the 60 that matter most (`STORIES_PER_REFRESH`), no source gets more than 4, and only those get a card. The rest are stored as `skip`. A restart only refreshes if a scheduled time was missed. It pulls about 65 feeds and 4 search APIs (see below), writes a quick card for each new story with Claude, and stores it in `explainers`. Each card names its idea, importance (1 to 5), region and, for World stories, its section. Non-finance stories are stored as `skip` so they are never checked again.
 - Each reader's briefing is written once a day (`GET /briefing`) and cached. `GET /ideas` serves the idea list.
 - Opening a story writes its full deep dive once (`POST /deepdive`) and caches it for everyone. Pasted text or links (`POST /explain`) produce a deep dive straight away and are saved to the user's Saved tab.
 - `POST /ask` answers follow-up questions about a deep dive.

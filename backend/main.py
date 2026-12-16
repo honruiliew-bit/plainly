@@ -7,6 +7,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal
+from zoneinfo import ZoneInfo
 from collections import defaultdict, deque
 
 import httpx
@@ -27,7 +28,10 @@ import store  # noqa: E402
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 CRON_SECRET = os.getenv("CRON_SECRET", "")
-REFRESH_MINUTES = int(os.getenv("REFRESH_MINUTES", "480"))  # 3 times a day
+# Morning, afternoon and evening for US readers. Times are HH:MM in REFRESH_TZ.
+REFRESH_TIMES = [tuple(map(int, t.split(":"))) for t in os.getenv("REFRESH_TIMES", "07:00,13:00,19:00").split(",")]
+REFRESH_TZ = ZoneInfo(os.getenv("REFRESH_TZ", "America/New_York"))
+STORIES_PER_REFRESH = int(os.getenv("STORIES_PER_REFRESH", "60"))
 BRIEF_HOUR_UTC = int(os.getenv("BRIEF_HOUR_UTC", "11"))  # 11 UTC = 7am New York (summer)
 AUTO_REFRESH = os.getenv("AUTO_REFRESH", "1") == "1"
 
@@ -423,21 +427,40 @@ async def unsave(body: SaveIn, user=Depends(get_current_user)):
 _refresh_lock = asyncio.Lock()
 
 
-async def run_refresh(max_new: int = 40) -> dict:
-    """Pulls RSS, writes a quick card for each new story, stores it. Non-finance stories are stored as 'skip'."""
+async def run_refresh(max_new: int = STORIES_PER_REFRESH) -> dict:
+    """Pulls every source, has the editor pick the max_new stories that matter most from the last day,
+    writes a card for each, and stores the rest as 'skip' so they are never looked at again."""
     if _refresh_lock.locked():
         return {"busy": True}
     async with _refresh_lock:
         items = await feeds.fetch_all()
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        items = [i for i in items if not i["published_at"] or i["published_at"] >= cutoff]
         keyed = [(feeds.key_for(f"{V}|{i['url']}"), i) for i in items]
         keys = [k for k, _ in keyed]
         have: set[str] = set()
         for n in range(0, len(keys), 100):  # in batches: one long key list makes the URL too long for the database
             batch = await store.select("explainers", {"select": "key", "key": f"in.({','.join(keys[n:n + 100])})"})
             have |= {r["key"] for r in batch}
-        todo = [(k, i) for k, i in keyed if k not in have][:max_new]
+        new = [(k, i) for k, i in keyed if k not in have]
+        # India is out of scope; repeats of one event and floods from one source are cut around the editor's pick.
+        candidates = feeds.dedupe([dict(i, key=k) for k, i in new if not feeds.about_india(i["title"])])
+        if len(candidates) > max_new:
+            try:
+                picks = await ex.pick_stories(candidates, max_new + 30)
+            except Exception as e:
+                print("[refresh] pick failed, using newest:", repr(e), flush=True)
+                picks = []
+            candidates = [candidates[n] for n in picks] or candidates
+        chosen = feeds.cap_per_source(feeds.dedupe(candidates), 4)[:max_new]
+        todo = [(i["key"], i) for i in chosen]
+        picked = {k for k, _ in todo}
+        passed = [(k, i) for k, i in new if k not in picked]
         figs = await figures.latest() if todo else ""
         sem = asyncio.Semaphore(6)
+
+        def base(key: str, i: dict) -> dict:
+            return {"key": key, "title": i["title"], "source": i["source"], "url": i["url"], "published_at": i["published_at"]}
 
         async def build(key: str, i: dict) -> str:
             async with sem:
@@ -452,18 +475,22 @@ async def run_refresh(max_new: int = 40) -> dict:
                     payload = await ex.card_text(i["title"], text, figs)
                 except Exception:
                     return "failed"
-                base = {"key": key, "title": i["title"], "source": i["source"], "url": i["url"], "published_at": i["published_at"]}
                 if not payload.get("is_financial", True):
-                    await store.upsert("explainers", {**base, "kind": "skip", "payload": {}}, on_conflict="key")
+                    await store.upsert("explainers", {**base(key, i), "kind": "skip", "payload": {}}, on_conflict="key")
                     return "skipped"
                 payload["source_text"] = text[:3000]
-                await store.upsert("explainers", {**base, "kind": "feed", "payload": payload}, on_conflict="key")
+                await store.upsert("explainers", {**base(key, i), "kind": "feed", "payload": payload}, on_conflict="key")
                 return "added"
 
+        async def pass_over(key: str, i: dict) -> None:
+            async with sem:
+                await store.upsert("explainers", {**base(key, i), "kind": "skip", "payload": {}}, on_conflict="key")
+
         results = await asyncio.gather(*[build(k, i) for k, i in todo])
+        await asyncio.gather(*[pass_over(k, i) for k, i in passed])
         return {
             "added": results.count("added"),
-            "skipped": results.count("skipped"),
+            "skipped": results.count("skipped") + len(passed),
             "failed": results.count("failed"),
             "seen": len(items),
         }
@@ -501,17 +528,40 @@ async def make_brief(force: bool = False) -> dict:
     return {"status": "created", "key": key, "stories_used": len(rows)}
 
 
+def _slots(now: datetime) -> list[datetime]:
+    local = now.astimezone(REFRESH_TZ)
+    days = [local.date() + timedelta(days=d) for d in (-1, 0, 1)]
+    return sorted(datetime(d.year, d.month, d.day, h, m, tzinfo=REFRESH_TZ) for d in days for h, m in REFRESH_TIMES)
+
+
+def last_slot(now: datetime) -> datetime:
+    return max(t for t in _slots(now) if t <= now)
+
+
+def next_slot(now: datetime) -> datetime:
+    return min(t for t in _slots(now) if t > now)
+
+
+async def slot_done(now: datetime) -> bool:
+    """A story stored since the latest scheduled time means that refresh already ran, so a restart skips it."""
+    since = last_slot(now).astimezone(timezone.utc).isoformat()
+    return bool(await store.select("explainers", {"kind": "in.(feed,skip)", "created_at": f"gte.{since}", "select": "key", "limit": "1"}))
+
+
 async def auto_loop():
-    """Keeps the feed fresh without any external scheduler. Also builds the daily brief once per day."""
+    """Refreshes at REFRESH_TIMES without any external scheduler, then builds the daily brief.
+    On start it catches up on a missed refresh only, so restarting costs nothing."""
     await asyncio.sleep(5)
     while True:
         try:
-            print("[auto] refresh:", await run_refresh(200))
+            if not await slot_done(datetime.now(timezone.utc)):
+                print("[auto] refresh:", await run_refresh(), flush=True)
             if datetime.now(timezone.utc).hour >= BRIEF_HOUR_UTC:
                 print("[auto] briefing:", bool(await get_or_make_briefing(None, None, {})))
         except Exception as e:  # never let the loop die
             print("[auto] error:", repr(e))
-        await asyncio.sleep(max(1, REFRESH_MINUTES) * 60)
+        now = datetime.now(timezone.utc)
+        await asyncio.sleep(max(60, (next_slot(now) - now).total_seconds()))
 
 
 def _check_secret(x_cron_secret: str | None):
@@ -520,7 +570,7 @@ def _check_secret(x_cron_secret: str | None):
 
 
 @app.post("/refresh")
-async def refresh(max_new: int = 40, x_cron_secret: str | None = Header(default=None)):
+async def refresh(max_new: int = STORIES_PER_REFRESH, x_cron_secret: str | None = Header(default=None)):
     _check_secret(x_cron_secret)
     return await run_refresh(max_new)
 

@@ -116,7 +116,7 @@ def _parse(xml: str, source: str) -> list[dict]:
     rss1, dc = "{http://purl.org/rss/1.0/}", "{http://purl.org/dc/elements/1.1/}"  # RSS 1.0 (RDF), used by DW and Nikkei
     nodes = root.findall(".//item") or root.findall(f".//{atom}entry") or root.findall(f".//{rss1}item")
     out = []
-    for e in nodes[:12]:
+    for e in nodes[:50]:  # refresh keeps only the last day's stories
         title = clean(_text(e, "title", f"{atom}title", f"{rss1}title"))
         link = _text(e, "link", f"{rss1}link")
         if not link:
@@ -256,6 +256,47 @@ async def _fetch_search(env: str, key_param: str, parse, gap_min: int, queries: 
                 out += [i for i in parse(r.json()) if i["url"] and i["title"]]
             except Exception as e:
                 print(f"[feeds] {env.split('_')[0].lower()} failed: {type(e).__name__}", flush=True)
+    return out
+
+
+STOP = {"at", "in", "to", "of", "on", "as", "is", "by", "an", "or", "be", "it", "up", "the", "and", "for", "with", "from", "that", "this", "its", "into", "over", "after", "amid", "says", "said", "new", "will", "could", "may", "are", "has", "have", "was", "were", "but", "not", "you", "your", "what", "why", "how", "who"}
+INDIA = re.compile(r"\b(india|indian|indians|modi|rupee|rupees|mumbai|delhi|bengaluru|sensex|nifty|rbi)\b", re.I)
+
+
+def _words(title: str) -> set[str]:
+    return {w.strip(".") for w in re.findall(r"[a-z0-9$%.]+", title.lower()) if w.strip(".") not in STOP and len(w.strip(".")) > 1}
+
+
+def _same(a: set[str], b: set[str]) -> bool:
+    """Half the words in common, or the same figure (not a year) plus another word: '3.6%' twice is one event."""
+    if not a or not b:
+        return False
+    shared = a & b
+    figure = any(any(c.isdigit() for c in w) and not re.fullmatch(r"20\d\d", w) for w in shared)
+    return len(shared) / len(a | b) >= 0.5 or (figure and len(shared) >= 2)
+
+
+def dedupe(items: list[dict]) -> list[dict]:
+    """Headlines sharing half their words are one event; the earlier item (RSS before search APIs) wins."""
+    keep: list[tuple[set[str], dict]] = []
+    for i in items:
+        w = _words(i["title"])
+        if not any(_same(w, k) for k, _ in keep):
+            keep.append((w, i))
+    return [i for _, i in keep]
+
+
+def about_india(title: str) -> bool:
+    return bool(INDIA.search(title))
+
+
+def cap_per_source(items: list[dict], cap: int) -> list[dict]:
+    seen: dict[str, int] = {}
+    out = []
+    for i in items:
+        seen[i["source"]] = seen.get(i["source"], 0) + 1
+        if seen[i["source"]] <= cap:
+            out.append(i)
     return out
 
 

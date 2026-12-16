@@ -99,6 +99,7 @@ CANNED = {
         "items": [{"story": 3, "teaches": "Real wages"}, {"story": 1, "teaches": "Tariffs"}, {"story": 99, "teaches": "Bad number"}],
         "words": ["real wages", "tariff"],
     },
+    "pick": {"picks": [3, 1, 3, 99, 0]},
     "card": {"is_financial": True, "topic": "rates", "plain_headline": "p", "tldr": "t", "mechanism": "m", "concept": "Interest rates", "region": "americas", "importance": 3, "world": False, "impact": []},
 }
 
