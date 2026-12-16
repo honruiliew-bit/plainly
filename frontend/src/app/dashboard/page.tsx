@@ -88,16 +88,9 @@ function Today() {
         )}
         {items && (
           <div className="mt-6 grid lg:grid-cols-2 gap-x-10 gap-y-12 items-start">
-            {leads.map(({ t, name, lead }, k) =>
-              lead ? (
-                <ExplainCard key={t} item={lead} index={k} compact saved={s.savedIds.has(lead.id)} onToggleSave={s.toggleSave} />
-              ) : (
-                <div key={t} className="rise border-t-4 border-line pt-4" style={{ ["--i" as string]: k }}>
-                  <p className="text-xs uppercase tracking-[0.14em] font-semibold text-red-ink">{name}</p>
-                  <p className="mt-3 font-display text-[20px] leading-snug text-mute">No big story about {name.toLowerCase()} today.</p>
-                </div>
-              ),
-            )}
+            {leads.filter((l) => l.lead).map(({ t, lead }, k) => (
+              <ExplainCard key={t} item={lead!} index={k} compact saved={s.savedIds.has(lead!.id)} onToggleSave={s.toggleSave} />
+            ))}
           </div>
         )}
       </section>
