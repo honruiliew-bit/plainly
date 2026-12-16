@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useProfile } from "@/lib/profileContext";
+import { PROFILES_ON, useProfile } from "@/lib/profileContext";
 import { useShell } from "./Shell";
 import SignOutButton from "./SignOutButton";
 
 const item = "flex justify-between rounded-[9px] px-2.5 py-2 text-[14.5px] hover:bg-paper";
 
-/** Signed-in corner: Saved (only once a profile exists) and an initial that opens the account menu. */
+/** Signed-in corner: Saved (only once a profile exists, while profiles are on) and an initial that opens the account menu. */
 export default function AccountCorner({ name }: { name: string }) {
   const { saved } = useShell();
   const { profile, loaded } = useProfile();
@@ -30,7 +30,7 @@ export default function AccountCorner({ name }: { name: string }) {
     };
   }, [open]);
 
-  const pro = !!profile;
+  const pro = !PROFILES_ON || !!profile;
   return (
     <div ref={box} className="relative flex items-center gap-2 sm:gap-3">
       {loaded && !pro && (
@@ -70,16 +70,18 @@ export default function AccountCorner({ name }: { name: string }) {
         <div role="menu" className="absolute right-0 top-[calc(100%+14px)] z-30 w-[270px] rounded-[14px] border-[1.5px] border-ink bg-card p-2 text-left text-ink shadow-[0_12px_30px_rgba(22,19,14,.18)]">
           <p className="mb-1.5 border-b border-line px-2.5 pt-2 pb-2.5 text-[13px] text-mute">
             <b className="block font-display text-[17px] text-ink">{name}</b>
-            {pro ? "Your edition" : "No profile yet"}
+            {pro ? "Signed in" : "No profile yet"}
           </p>
           {pro ? (
             <>
               <Link role="menuitem" href="/dashboard/saved" className={item}>
                 Saved stories <em className="not-italic text-[12.5px] text-mute">{saved.length}</em>
               </Link>
-              <Link role="menuitem" href="/dashboard/you" className={item}>
-                Your profile
-              </Link>
+              {PROFILES_ON && (
+                <Link role="menuitem" href="/dashboard/you" className={item}>
+                  Your profile
+                </Link>
+              )}
             </>
           ) : (
             <>

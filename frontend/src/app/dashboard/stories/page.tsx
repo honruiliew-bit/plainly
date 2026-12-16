@@ -4,7 +4,7 @@ import StoriesView from "@/components/StoriesView";
 export default function StoriesPage() {
   return (
     <>
-      <PageTitle title="All stories">Finance or World, each broken into sections led by what matters most.</PageTitle>
+      <PageTitle title="All stories">Your money first: rent, prices, debt and pay. Then everything else.</PageTitle>
       <StoriesView />
     </>
   );

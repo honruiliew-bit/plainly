@@ -13,12 +13,15 @@ export default function ExplainCard({
   item,
   index = 0,
   defaultOpen = false,
+  compact = false,
   saved = false,
   onToggleSave,
 }: {
   item: Item;
   index?: number;
   defaultOpen?: boolean;
+  /** Headline and notes only; What happened, Why and the source show once opened. */
+  compact?: boolean;
   saved?: boolean;
   onToggleSave?: (item: Item, on: boolean) => void;
 }) {
@@ -97,6 +100,7 @@ export default function ExplainCard({
         </section>
       )}
 
+      {(!compact || open) && (
       <dl className="mt-5 max-w-3xl space-y-3 border-t border-line pt-4">
         <div>
           <dt className="text-[11px] uppercase tracking-[0.14em] font-semibold text-red-ink">What happened</dt>
@@ -109,6 +113,7 @@ export default function ExplainCard({
           </div>
         )}
       </dl>
+      )}
 
       {!open && (
         <>
@@ -135,7 +140,7 @@ export default function ExplainCard({
         </>
       )}
 
-      {(it.kind === "feed" || it.url) && (
+      {(!compact || open) && (it.kind === "feed" || it.url) && (
         <footer className="mt-6 border-t border-line pt-3 text-sm text-mute max-w-3xl">
           {it.kind === "feed" && (
             <p className="line-clamp-2">

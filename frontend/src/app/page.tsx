@@ -10,9 +10,9 @@ const Arrow = () => (
 );
 
 const HOW = [
-  ["01", "Brief", "A daily brief", "Every morning, the day's biggest money stories in about three minutes."],
-  ["02", "Feed", "A live feed", "Dozens of stories from major finance outlets, rewritten in plain words and refreshed every few minutes."],
-  ["03", "Deep dives", "The idea underneath", "Open any story or paste your own. Get the ideas underneath it and how it reaches your wallet, then ask follow-ups."],
+  ["01", "Money first", "Your money first", "Every story opens with what it means for your rent, prices, debt and pay, then what happened and why."],
+  ["02", "Three times a day", "The stories that matter", "Each morning, afternoon and evening, the most important stories from more than 60 news sources, in plain words."],
+  ["03", "Explain", "Explain anything", "Paste a headline, article or link you didn't follow. Plainly breaks it down and answers your follow-up questions."],
 ];
 
 export default function Home() {
@@ -48,17 +48,17 @@ export default function Home() {
 
         <div className="up self-end border-t-[6px] border-ink pt-4" style={d(900)}>
           <p className="font-display text-[17px] leading-[1.6]">
-            That is the kind of headline Plainly rewrites. Every finance story becomes what happened, how it works, and
-            what it does to your rent, loans and savings.
+            That is the kind of headline Plainly writes. Every story starts with what it does to your rent, prices, loans
+            and pay, then what happened and why.
           </p>
           <ul className="mt-5 pt-4 border-t border-line space-y-2.5 text-[15px]">
             <li className="flex gap-3">
               <span className="mt-[7px] h-2 w-2 rounded-full bg-bad shrink-0" />
-              <span><strong>Mortgage shoppers.</strong> Rates stay near today&apos;s level.</span>
+              <span><strong>If you&apos;re buying a home:</strong> mortgage rates stay near today&apos;s level.</span>
             </li>
             <li className="flex gap-3">
               <span className="mt-[7px] h-2 w-2 rounded-full bg-good shrink-0" />
-              <span><strong>Savers.</strong> High-yield accounts keep paying well.</span>
+              <span><strong>If you have savings:</strong> high-yield accounts keep paying well.</span>
             </li>
           </ul>
           <Link href="/dashboard" className="step mt-6 flex items-center justify-center gap-2 bg-ink text-paper rounded-full py-3.5 font-medium hover:bg-black">

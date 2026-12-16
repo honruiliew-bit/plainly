@@ -4,15 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-import type { BriefingResponse, Item, Profile } from "@/lib/types";
-import { headline } from "@/lib/types";
-import { useProfile } from "@/lib/profileContext";
+import type { Item } from "@/lib/types";
+import { headline, timeAgo } from "@/lib/types";
+import { byRank, hours } from "@/components/StoriesView";
 import ExplainCard, { CardSkeleton } from "@/components/ExplainCard";
 import { useShell, EXPLAIN_HANDOFF } from "@/components/Shell";
 
 type Counts = { topic: string; count: number }[];
 const d = (ms: number) => ({ ["--d" as string]: ms });
-const detail = (e: unknown) => (e instanceof Error ? e.message : "").match(/"detail":"([^"]+)"/)?.[1];
 
 export default function HomePage() {
   const { guest } = useShell();
@@ -26,8 +25,7 @@ export default function HomePage() {
   return (
     <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-x-11 gap-y-14 pt-8">
       <div className="min-w-0">
-        <Briefing counts={counts} />
-        <Learn />
+        <Today />
       </div>
       <Rail counts={counts} />
     </div>
@@ -43,216 +41,95 @@ function SectionHead({ title, children, delay = 0 }: { title: string; children?:
   );
 }
 
-/* ── Your briefing ─────────────────────────────────────────────────────── */
+/* ── Today: one lead story for each part of your money, then the rest ──── */
 
-const HOUSING: Record<Profile["housing"], string> = {
-  rent: "rent",
-  own_mortgage: "have a mortgage",
-  own_outright: "own your home",
-  family: "live with family",
-  other: "",
-};
-const DEBT: Record<string, string> = { student: "a student loan", car: "a car loan", credit_card: "a credit card balance", personal: "a personal loan" };
-// "Real wages" -> "real wages", but "AI spending" keeps its capitals
-const lower = (t: string) => t.replace(/\b([A-Z])(?=[a-z])/g, (c) => c.toLowerCase());
-const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+const TOPICS = [
+  ["housing", "Rent and mortgages"],
+  ["prices", "Prices and groceries"],
+  ["debt", "Debt and savings rates"],
+  ["jobs", "Jobs and pay"],
+] as const;
 
-function WhyLine({ personal, counts }: { personal: boolean; counts: Counts }) {
-  const { profile, guest } = useProfile();
-  const link = "text-ink underline underline-offset-4 decoration-line hover:decoration-ink";
-  if (guest)
-    return (
-      <>
-        A general briefing.{" "}
-        <Link href="/signup" className={link}>Sign up free</Link> and it&apos;s written around your situation.
-      </>
-    );
-  if (!personal)
-    return (
-      <>
-        This is the general briefing.{" "}
-        <Link href="/dashboard/you" className={link}>Tell Plainly your situation</Link> and it&apos;s rewritten around you.
-      </>
-    );
-  const parts: string[] = [];
-  if (profile?.housing && HOUSING[profile.housing]) parts.push(HOUSING[profile.housing]);
-  const debts = (profile?.debts ?? []).filter((x) => DEBT[x]).map((x) => DEBT[x]);
-  if (debts.length) parts.push(`have ${and(debts)}`);
-  const topics = counts.slice(0, 2).map((t) => t.topic);
-  if (topics.length) parts.push(`follow ${and(topics)}`);
-  return (
-    <>
-      Written for you because you {and(parts)}.{" "}
-      <Link href="/dashboard/you" className={link}>Change</Link>
-    </>
-  );
-}
-
-function Briefing({ counts }: { counts: Counts }) {
+function Today() {
   const s = useShell();
-  const [data, setData] = useState<BriefingResponse | undefined>(undefined);
-  const [err, setErr] = useState<string | null>(null);
+  const [items, setItems] = useState<Item[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
-    let dead = false;
-    let retry: ReturnType<typeof setTimeout>;
-    const load = () =>
-      apiFetch<BriefingResponse>("/briefing")
-        .then((r) => !dead && setData(r))
-        .catch((e) => {
-          if (dead) return;
-          if (String(e).includes("API error 409")) retry = setTimeout(load, 4000); // being written in another tab
-          else setErr(detail(e) || "Could not load your briefing. Try again in a moment.");
-        });
-    load();
-    return () => {
-      dead = true;
-      clearTimeout(retry);
-    };
-  }, []);
-
-  const b = data?.briefing?.explanation;
-  const date = data?.briefing?.published_at
-    ? new Date(data.briefing.published_at).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })
-    : "";
-  const story = (id: string) => data?.stories.find((x) => x.id === id);
-  const openStory = open ? story(open) : undefined;
-
-  return (
-    <section aria-labelledby="briefing-h">
-      <SectionHead title="Your briefing" delay={100}>
-        {date && `${date} · 3 min`}
-      </SectionHead>
-
-      {err && <p role="alert" className="mt-6 text-bad text-sm">{err}</p>}
-      {!err && data === undefined && (
-        <div className="mt-6" aria-live="polite">
-          <p className="text-sm text-mute mb-4">Writing your briefing. About 15 seconds the first time each day.</p>
-          <CardSkeleton />
-        </div>
-      )}
-      {data && !b && (
-        <p className="mt-6 text-mute leading-relaxed">Not enough stories in yet today. Your briefing is written once a few are in.</p>
-      )}
-
-      {data && b && (
-        <>
-          <p className="up mt-3.5 text-[13.5px] leading-relaxed text-mute" style={d(200)}>
-            <WhyLine personal={data.personal} counts={counts} />
-          </p>
-
-          <div className="mt-6 grid xl:grid-cols-[minmax(0,1fr)_260px] gap-9">
-            <div>
-              <h3 id="briefing-h" className="font-display opsz font-semibold text-[clamp(34px,4vw,46px)] leading-[1.04] tracking-[-0.025em]">
-                <span className="ln">
-                  <span style={d(250)}>
-                    <span className="hl hl-in" style={d(800)}>{b.headline}</span>
-                  </span>
-                </span>
-              </h3>
-              <div className="up mt-4 space-y-3 font-display text-[18px] leading-[1.65]" style={d(450)}>
-                {b.body.split(/\n\s*\n/).filter(Boolean).map((p, k) => (
-                  <p key={k}>{p}</p>
-                ))}
-              </div>
-            </div>
-
-            <aside className="up self-start border-[1.5px] border-ink rounded-2xl bg-card p-[18px]" style={d(600)}>
-              <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-red-ink">Today&apos;s idea</p>
-              <h4 className="mt-2.5 font-display opsz font-extrabold text-[30px] leading-none tracking-[-0.03em]">{b.idea.name}</h4>
-              <p className="mt-2.5 text-[14.5px] leading-relaxed">{b.idea.definition}</p>
-              <div className="mt-4 border-t-2 border-ink border-b border-b-ink pt-2.5 pb-3">
-                <p className="text-[10.5px] uppercase tracking-[0.14em] font-semibold text-red-ink mb-1.5">Example</p>
-                <p className="font-display text-[15px] leading-relaxed">{b.idea.example}</p>
-              </div>
-              {b.items?.[0] && story(b.items[0].id) && (
-                <button onClick={() => setOpen(b.items[0].id)} className="mt-3 text-[13.5px] font-medium text-left">
-                  <span className="u">Go deeper on {lower(b.idea.name)}</span> →
-                </button>
-              )}
-            </aside>
-          </div>
-
-          <div className="up mt-7" style={d(700)}>
-            <h4 className="pb-2.5 border-b border-ink text-[11px] uppercase tracking-[0.14em] font-semibold">
-              Today&apos;s stories, in the order they matter to you
-            </h4>
-            <ol className="mt-4 grid sm:grid-cols-3 gap-6">
-              {(b.items ?? []).slice(0, 3).map((it, k) => {
-                const st = story(it.id);
-                if (!st) return null;
-                return (
-                  <li key={it.id}>
-                    <button
-                      onClick={() => setOpen(open === it.id ? null : it.id)}
-                      aria-expanded={open === it.id}
-                      className="grid grid-cols-[26px_1fr] gap-0.5 text-left w-full"
-                    >
-                      <span className="font-display text-[26px] leading-none text-vermilion">{k + 1}</span>
-                      <span>
-                        <span className="u font-display text-[17px] font-semibold leading-snug">{headline(st.explanation)}</span>
-                        <span className="block mt-1.5 text-[12.5px] text-mute">
-                          Teaches <b className="font-semibold text-ink">{lower(it.teaches)}</b>
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            {(b.words ?? []).length > 0 && (
-              <p className="mt-5 flex flex-wrap gap-x-2.5 gap-y-1.5 items-center text-[13px] text-mute">
-                Words you&apos;ll learn today:
-                {b.words.map((w) => (
-                  <span key={w} className="text-ink font-medium border-b-2 border-marker">{w}</span>
-                ))}
-              </p>
-            )}
-          </div>
-
-          {openStory && (
-            <div className="mt-8">
-              <ExplainCard key={openStory.id} item={openStory} defaultOpen saved={s.savedIds.has(openStory.id)} onToggleSave={s.toggleSave} />
-            </div>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-/* ── Learn from the news ───────────────────────────────────────────────── */
-
-function Learn() {
-  const s = useShell();
-  const [items, setItems] = useState<Item[] | null>(null);
-
-  useEffect(() => {
-    apiFetch<{ items: Item[] }>(`/feed?limit_n=4&sort=${s.guest ? "latest" : "foryou"}`)
+    apiFetch<{ items: Item[] }>("/feed?limit_n=100")
       .then((r) => setItems(r.items))
       .catch(() => setItems([]));
-  }, [s.guest]);
+  }, []);
+
+  const fresh = (items ?? []).filter((i) => hours(i) < 36);
+  const leads = TOPICS.map(([t, name]) => ({ t, name, lead: byRank(fresh.filter((i) => i.explanation.money_topic === t))[0] }));
+  const used = new Set(leads.map((l) => l.lead?.id));
+  const rest = byRank(fresh.filter((i) => !used.has(i.id))).slice(0, 8);
+  const opened = rest.find((i) => i.id === open);
+  // Only once the feed has loaded in the browser, so the server's date format can't clash with the reader's.
+  const date = items ? new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : "";
 
   return (
-    <section className="mt-14">
-      <SectionHead title="Learn from the news" delay={800}>
-        <Link href="/dashboard/stories" className="text-ink">
-          <span className="u">All stories</span> →
-        </Link>
-      </SectionHead>
-      {!items && (
-        <div className="mt-5 grid lg:grid-cols-2 gap-10">
-          <CardSkeleton />
-          <CardSkeleton />
+    <>
+      <section aria-labelledby="today-h">
+        <div className="up flex flex-wrap items-baseline justify-between gap-3 border-b-[3px] border-ink pb-2.5" style={d(100)}>
+          <h2 id="today-h" className="font-display opsz font-extrabold text-[30px] leading-none tracking-[-0.03em]">Today</h2>
+          <div className="text-[13px] text-mute">{date}</div>
         </div>
+        <p className="up mt-3.5 text-[13.5px] leading-relaxed text-mute" style={d(200)}>
+          What today&apos;s news means for your money. Written for readers in the US.
+        </p>
+
+        {!items && (
+          <div className="mt-6 grid lg:grid-cols-2 gap-10">
+            <CardSkeleton />
+            <CardSkeleton />
+          </div>
+        )}
+        {items && (
+          <div className="mt-6 grid lg:grid-cols-2 gap-x-10 gap-y-12 items-start">
+            {leads.map(({ t, name, lead }, k) =>
+              lead ? (
+                <ExplainCard key={t} item={lead} index={k} compact saved={s.savedIds.has(lead.id)} onToggleSave={s.toggleSave} />
+              ) : (
+                <div key={t} className="rise border-t-4 border-line pt-4" style={{ ["--i" as string]: k }}>
+                  <p className="text-xs uppercase tracking-[0.14em] font-semibold text-red-ink">{name}</p>
+                  <p className="mt-3 font-display text-[20px] leading-snug text-mute">No big story about {name.toLowerCase()} today.</p>
+                </div>
+              ),
+            )}
+          </div>
+        )}
+      </section>
+
+      {rest.length > 0 && (
+        <section className="mt-14">
+          <SectionHead title="More news">
+            <Link href="/dashboard/stories" className="text-ink">
+              <span className="u">All stories</span> →
+            </Link>
+          </SectionHead>
+          <ol className="mt-2">
+            {rest.map((i) => (
+              <li key={i.id} className="border-b border-line">
+                <button onClick={() => setOpen(open === i.id ? null : i.id)} aria-expanded={open === i.id} className="w-full py-3.5 text-left">
+                  <span className="u font-display text-[18px] font-semibold leading-snug">{headline(i.explanation)}</span>
+                  <span className="block mt-1 text-[12.5px] text-mute">
+                    {i.source}
+                    {i.published_at && ` · ${timeAgo(i.published_at)}`}
+                  </span>
+                </button>
+                {opened?.id === i.id && (
+                  <div className="pb-8">
+                    <ExplainCard item={opened} saved={s.savedIds.has(opened.id)} onToggleSave={s.toggleSave} />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
-      <div className="mt-5 grid lg:grid-cols-2 gap-x-10 gap-y-10 items-start">
-        {items?.map((it, i) => (
-          <ExplainCard key={it.id} item={it} index={i} saved={s.savedIds.has(it.id)} onToggleSave={s.toggleSave} />
-        ))}
-      </div>
-    </section>
+    </>
   );
 }
 
@@ -320,7 +197,7 @@ function Rail({ counts }: { counts: Counts }) {
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-mute leading-relaxed">Topics of the stories you&apos;ve saved. Your briefing leans toward these.</p>
+          <p className="mt-3 text-xs text-mute leading-relaxed">Topics of the stories you&apos;ve saved.</p>
         </div>
       )}
 

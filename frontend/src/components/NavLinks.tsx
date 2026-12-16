@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
+  ["/dashboard", "Today"],
   ["/dashboard/stories", "All stories"],
-  ["/dashboard/ideas", "Ideas"],
   ["/dashboard/explain", "Explain"],
 ];
 
@@ -15,7 +15,7 @@ export default function NavLinks() {
   return (
     <>
       {LINKS.map(([href, label], k) => {
-        const on = path.startsWith(href);
+        const on = href === "/dashboard" ? path === href : path.startsWith(href);
         return (
           <Link
             key={href}
@@ -30,22 +30,5 @@ export default function NavLinks() {
         );
       })}
     </>
-  );
-}
-
-export function HomeLink() {
-  const on = usePathname() === "/dashboard";
-  return (
-    <Link
-      href="/dashboard"
-      aria-label="Home"
-      aria-current={on ? "page" : undefined}
-      className={`grid h-10 w-10 place-items-center rounded-full transition-colors ${on ? "text-paper ring-[1.5px] ring-inset ring-[#4a4338]" : "text-paper/70 hover:bg-[#2a251d] hover:text-paper"}`}
-    >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M3 11l9-7 9 7" />
-        <path d="M5 10v10h5v-6h4v6h5V10" />
-      </svg>
-    </Link>
   );
 }

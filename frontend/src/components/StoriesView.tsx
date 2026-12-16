@@ -7,12 +7,11 @@ import { headline, ideaHref, timeAgo, type Item } from "@/lib/types";
 import ExplainCard, { CardSkeleton } from "./ExplainCard";
 import { useShell } from "./Shell";
 
-type SideId = "finance" | "world";
+type SideId = "money" | "more";
 type Section = { id: string; name: string; tab?: string; desc: string; has: (i: Item) => boolean };
 type Region = "all" | "americas" | "europe" | "asia";
 
 const topic = (i: Item) => i.explanation.topic;
-const MONEY = ["rates", "inflation", "jobs", "housing", "policy"];
 const isTech = (i: Item) =>
   /\bAI\b|artificial intelligence|chip|semiconductor|software|cloud|data cent|cyber|quantum|Nvidia|OpenAI|Microsoft|Apple|Google|Amazon|Meta\b|Oracle|Micron/i.test(
     `${headline(i.explanation)} ${i.explanation.plain_headline} ${i.explanation.tldr}`,
@@ -24,38 +23,46 @@ const REGIONS: [Region, string][] = [["all", "All regions"], ["americas", "Ameri
 // Global stories show under every region; stories without a region only under All.
 const inRegion = (i: Item, r: Region) => r === "all" || i.explanation.region === r || i.explanation.region === "global";
 
+const mt = (i: Item) => i.explanation.money_topic;
+const money = (id: string) => (i: Item) => mt(i) === id;
+// Everything that doesn't reach a reader's money goes under More news, split as before.
+const more = (pred: (i: Item) => boolean, world: boolean) => (i: Item) => !!i.explanation.world === world && pred(i);
+
 const SIDES: Record<SideId, { name: string; desc: string; secs: Section[] }> = {
-  finance: {
-    name: "Finance",
-    desc: "money, markets and companies",
+  money: {
+    name: "Your money",
+    desc: "rent, prices, debt and pay",
     secs: [
-      { id: "money", name: "Your money", desc: "Rates, prices, jobs and housing: the stories that reach your pay and bills.", has: (i) => MONEY.includes(topic(i)) },
-      { id: "markets", name: "Markets", desc: "Stocks, bonds and crypto, and why they moved.", has: (i) => ["markets", "crypto"].includes(topic(i)) },
-      { id: "tech", name: "Tech & AI", desc: "The AI boom, chips and big tech, and why so much money is riding on them.", has: (i) => ["companies", "other"].includes(topic(i)) && isTech(i) },
-      { id: "business", name: "Business", desc: "Companies, deals and earnings outside tech.", has: (i) => ["companies", "other"].includes(topic(i)) && !isTech(i) },
+      { id: "housing", name: "Rent and mortgages", tab: "Rent & mortgages", desc: "Home loans, rent and house prices.", has: money("housing") },
+      { id: "prices", name: "Prices and groceries", tab: "Prices", desc: "Inflation, tariffs on what you buy, fuel and power bills.", has: money("prices") },
+      { id: "debt", name: "Debt and savings rates", tab: "Debt & savings", desc: "Central banks, credit cards, student loans and what savings earn.", has: money("debt") },
+      { id: "jobs", name: "Jobs and pay", desc: "Hiring, layoffs and whether pay keeps up with prices.", has: money("jobs") },
     ],
   },
-  world: {
-    name: "World",
-    desc: "governments, trade and conflict",
+  more: {
+    name: "More news",
+    desc: "markets, companies and the world",
     secs: [
-      { id: "rules", name: "Rules & regulators", tab: "Regulators", desc: "Watchdogs, courts and approvals that decide what companies may charge, sell or do.", has: (i) => worldSec(i) === "rules" },
-      { id: "trade", name: "Trade & tariffs", desc: "Deals, tariffs and export bans between countries, and what they do to prices.", has: (i) => worldSec(i) === "trade" },
-      { id: "techpolicy", name: "Tech & security", desc: "AI rules, cybersecurity and the politics of chips.", has: (i) => worldSec(i) === "techpolicy" },
-      { id: "publicmoney", name: "Public money", desc: "Taxes, government spending and public services, at home and abroad.", has: (i) => worldSec(i) === "publicmoney" },
-      { id: "energy", name: "Energy & climate", tab: "Energy", desc: "Oil, gas and green rules, and why they reach your fuel and power bills.", has: (i) => worldSec(i) === "energy" },
-      { id: "conflict", name: "Elections & conflict", tab: "Conflict", desc: "Elections, wars, sanctions and diplomacy, and what they do to money.", has: (i) => worldSec(i) === "conflict" },
+      { id: "markets", name: "Markets", desc: "Stocks, bonds and crypto, and why they moved.", has: more((i) => ["markets", "crypto"].includes(topic(i)), false) },
+      { id: "tech", name: "Tech & AI", desc: "The AI boom, chips and big tech, and why so much money is riding on them.", has: more((i) => !["markets", "crypto"].includes(topic(i)) && isTech(i), false) },
+      { id: "business", name: "Business", desc: "Companies, deals and the economy outside tech.", has: more((i) => !["markets", "crypto"].includes(topic(i)) && !isTech(i), false) },
+      { id: "rules", name: "Rules & regulators", tab: "Regulators", desc: "Watchdogs, courts and approvals that decide what companies may charge, sell or do.", has: more((i) => worldSec(i) === "rules", true) },
+      { id: "trade", name: "Trade & tariffs", desc: "Deals, tariffs and export bans between countries.", has: more((i) => worldSec(i) === "trade", true) },
+      { id: "techpolicy", name: "Tech & security", desc: "AI rules, cybersecurity and the politics of chips.", has: more((i) => worldSec(i) === "techpolicy", true) },
+      { id: "publicmoney", name: "Public money", desc: "Taxes, government spending and public services, at home and abroad.", has: more((i) => worldSec(i) === "publicmoney", true) },
+      { id: "energy", name: "Energy & climate", tab: "Energy", desc: "Oil, gas and green rules.", has: more((i) => worldSec(i) === "energy", true) },
+      { id: "conflict", name: "Elections & conflict", tab: "Conflict", desc: "Elections, wars, sanctions and diplomacy.", has: more((i) => worldSec(i) === "conflict", true) },
     ],
   },
 };
 
 // Stories written before importance existed count as 2, so they sort close to newest first.
-const hours = (i: Item) => (Date.now() - new Date(i.published_at ?? i.created_at ?? 0).getTime()) / 36e5;
+export const hours = (i: Item) => (Date.now() - new Date(i.published_at ?? i.created_at ?? 0).getTime()) / 36e5;
 const score = (i: Item) => (i.explanation.importance ?? 2) - hours(i) / 24; // a day old costs one point
-const byRank = (xs: Item[]) => [...xs].sort((a, b) => score(b) - score(a));
+export const byRank = (xs: Item[]) => [...xs].sort((a, b) => score(b) - score(a));
 const byTime = (xs: Item[]) => [...xs].sort((a, b) => hours(a) - hours(b));
 const clock = (i: Item) => new Date(i.published_at ?? i.created_at ?? 0).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const side = (i: Item): SideId => (i.explanation.world ? "world" : "finance");
+const side = (i: Item): SideId => (mt(i) && mt(i) !== "none" ? "money" : "more");
 
 function Big({ i }: { i: Item }) {
   return (i.explanation.importance ?? 0) >= 5 ? (
@@ -77,7 +84,7 @@ export default function StoriesView() {
   const s = useShell();
   const [items, setItems] = useState<Item[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [sideId, setSideId] = useState<SideId>("finance");
+  const [sideId, setSideId] = useState<SideId>("money");
   const [secId, setSecId] = useState("all");
   const [sort, setSort] = useState<"rank" | "time">("rank");
   const [shown, setShown] = useState(12);
@@ -286,7 +293,6 @@ export default function StoriesView() {
             </button>
           ))}
         </div>
-        {region === "asia" && <span className="text-[12.5px] text-mute">Only a few Asia stories so far: most of our sources are US and UK.</span>}
       </div>
 
       <div className="grid grid-cols-2 border-b-[3px] border-ink">

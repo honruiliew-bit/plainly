@@ -208,7 +208,7 @@ CARD_SYSTEM = """You turn a news headline and summary into a quick card for read
 - Facts about the event come only from the text. Never invent numbers or names.
 - Plain words. No hype, no advice to buy or sell, no filler, no em dashes.
 - Lead with the reader's money, not the news. Readers live in the US; write the money parts for them.
-- money_topic: which part of everyday money the story reaches. housing = rent, mortgages, house prices. prices = inflation, tariffs on goods, fuel and power bills. debt = central bank rates, credit cards, student loans, savings rates. jobs = hiring, layoffs, wages. none = no honest link to a US reader's daily money.
+- money_topic: which part of everyday money the story reaches. housing = rent, mortgages, house prices. prices = inflation, tariffs on goods, fuel and power bills. debt = central bank rates, credit cards, student loans, savings rates. jobs = hiring, layoffs, wages. none = no honest link to a US reader's daily money. A story about another country (jobs in Italy, rents in London, prices in Japan) is none unless it clearly reaches US prices, rates or jobs.
 - money_headline: max 12 words, written to the reader. It names "you"/"your" or the bill, loan, price, pay or savings the story reaches, never the institution as the subject. No scare words, no promises; say "could" when the effect isn't certain.
   Fed holds rates -> "Your credit card rate isn't coming down yet"
   Central banks expected to raise rates -> "Borrowing could get pricier as central banks lift rates"

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import Masthead from "@/components/Masthead";
-import NavLinks, { HomeLink } from "@/components/NavLinks";
+import NavLinks from "@/components/NavLinks";
 import AccountCorner from "@/components/AccountCorner";
 import Shell from "@/components/Shell";
 
@@ -15,7 +15,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <main className="min-h-screen">
       {/* Shell wraps the masthead too, so the account corner can read saves and the profile. */}
       <Shell guest={!user}>
-        <Masthead links={<NavLinks />} home={<HomeLink />}>
+        <Masthead links={<NavLinks />}>
           {user ? (
             <AccountCorner name={user.user_metadata?.full_name || user.email || "You"} />
           ) : (

@@ -5,7 +5,7 @@ export default function Masthead({
   size = "app",
   links,
   home,
-  tagline = "Financial news, explained like you are a person.",
+  tagline = "What today's news means for your money, in plain English.",
   children,
 }: {
   size?: "hero" | "app";

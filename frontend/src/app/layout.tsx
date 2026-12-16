@@ -7,7 +7,7 @@ const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
   title: "Plainly",
-  description: "Financial news, explained like you are a person.",
+  description: "What today's news means for your money, in plain English.",
   icons: { icon: "/favicon.svg" },
 };
 

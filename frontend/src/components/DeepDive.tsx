@@ -7,7 +7,7 @@ import { ideaHref } from "@/lib/types";
 import Rich from "./Rich";
 import PersonalImpact from "./PersonalImpact";
 import Link from "next/link";
-import { useProfile } from "@/lib/profileContext";
+import { PROFILES_ON, useProfile } from "@/lib/profileContext";
 
 
 type QA = { q: string; a: string };
@@ -33,7 +33,7 @@ export default function DeepDive({ item }: { item: Item }) {
         </div>
       )}
 
-      <PersonalImpact id={item.id} />
+      {PROFILES_ON && <PersonalImpact id={item.id} />}
 
       <div className="mt-8 space-y-9">
         {sections.map((s, k) => (
