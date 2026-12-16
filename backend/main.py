@@ -27,7 +27,7 @@ import store  # noqa: E402
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 CRON_SECRET = os.getenv("CRON_SECRET", "")
-REFRESH_MINUTES = int(os.getenv("REFRESH_MINUTES", "10"))
+REFRESH_MINUTES = int(os.getenv("REFRESH_MINUTES", "480"))  # 3 times a day
 BRIEF_HOUR_UTC = int(os.getenv("BRIEF_HOUR_UTC", "11"))  # 11 UTC = 7am New York (summer)
 AUTO_REFRESH = os.getenv("AUTO_REFRESH", "1") == "1"
 
@@ -506,7 +506,7 @@ async def auto_loop():
     await asyncio.sleep(5)
     while True:
         try:
-            print("[auto] refresh:", await run_refresh(40))
+            print("[auto] refresh:", await run_refresh(200))
             if datetime.now(timezone.utc).hour >= BRIEF_HOUR_UTC:
                 print("[auto] briefing:", bool(await get_or_make_briefing(None, None, {})))
         except Exception as e:  # never let the loop die

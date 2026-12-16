@@ -34,7 +34,6 @@ FEEDS = [
     ("SCMP Business", "https://www.scmp.com/rss/92/feed"),
     ("SCMP Economy", "https://www.scmp.com/rss/12/feed"),
     ("Japan Times", "https://www.japantimes.co.jp/business/feed/"),
-    ("The Hindu Business", "https://www.thehindu.com/business/feeder/default.rss"),
     ("ABC Australia", "https://www.abc.net.au/news/feed/51892/rss.xml"),
     ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
     ("France 24", "https://www.france24.com/en/business/rss"),
@@ -83,10 +82,6 @@ FEEDS = [
     ("Straits Times Business", "https://www.straitstimes.com/news/business/rss.xml"),
     ("Straits Times Asia", "https://www.straitstimes.com/news/asia/rss.xml"),
     ("Business Times", "https://www.businesstimes.com.sg/rss/top-stories"),
-    ("Economic Times", "https://economictimes.indiatimes.com/rssfeedstopstories.cms"),
-    ("Mint", "https://www.livemint.com/rss/economy"),
-    ("Times of India Business", "https://timesofindia.indiatimes.com/rssfeeds/1898055.cms"),
-    ("Reserve Bank of India", "https://www.rbi.org.in/pressreleases_rss.xml"),
     ("The Diplomat", "https://thediplomat.com/feed/"),
     ("Hong Kong Free Press", "https://hongkongfp.com/feed/"),
     ("Bangkok Post Business", "https://www.bangkokpost.com/rss/data/business.xml"),
@@ -215,38 +210,36 @@ GN = "https://gnews.io/api/v4/"
 ND = "https://newsdata.io/api/1/latest"
 MA = "https://api.marketaux.com/v1/news/all"
 _gn = {"lang": "en", "max": 10}
-# (env key, key param, parser, minutes between calls, queries in rotation). Gaps keep each inside its free daily limit:
-# GNews 100 a day, NewsData 200, Marketaux 100.
+# (env key, key param, parser, minutes between calls, queries). Every query runs on each call; the gap keeps
+# GNews (100 a day), NewsData (200) and Marketaux (100) inside their free limits even if refresh is forced.
 SEARCH_APIS = [
-    ("GNEWS_API_KEY", "apikey", gnews_items, 20, [
+    ("GNEWS_API_KEY", "apikey", gnews_items, 240, [
         (GN + "top-headlines", {**_gn, "category": "business", "country": "us"}),
         (GN + "search", {**_gn, "country": "us", "q": '"mortgage rates" OR "rent prices" OR "home prices" OR "housing market"'}),
         (GN + "search", {**_gn, "country": "us", "q": 'inflation OR "grocery prices" OR "gas prices" OR tariffs'}),
         (GN + "search", {**_gn, "country": "us", "q": '"credit card" OR "student loans" OR "interest rates" OR "savings account"'}),
         (GN + "search", {**_gn, "country": "us", "q": 'layoffs OR hiring OR wages OR "jobs report"'}),
         (GN + "top-headlines", {**_gn, "category": "business", "country": "gb"}),
-        (GN + "top-headlines", {**_gn, "category": "business", "country": "in"}),
         (GN + "top-headlines", {**_gn, "category": "business", "country": "sg"}),
         (GN + "top-headlines", {**_gn, "category": "world"}),
     ]),
-    ("NEWSDATA_API_KEY", "apikey", newsdata_items, 10, [
+    ("NEWSDATA_API_KEY", "apikey", newsdata_items, 240, [
         (ND, {"language": "en", "country": "us", "category": "business"}),
         (ND, {"language": "en", "country": "gb,de,fr,ie,nl", "category": "business"}),
-        (ND, {"language": "en", "country": "jp,cn,in,sg,kr", "category": "business"}),
+        (ND, {"language": "en", "country": "jp,cn,sg,kr,tw", "category": "business"}),
         (ND, {"language": "en", "country": "au,hk,my,id,ph", "category": "business"}),
         (ND, {"language": "en", "country": "us,gb", "category": "politics,world"}),
         (ND, {"language": "en", "country": "us", "q": "mortgage OR rent OR inflation OR layoffs"}),
     ]),
-    ("MARKETAUX_API_KEY", "api_token", marketaux_items, 20, [
+    ("MARKETAUX_API_KEY", "api_token", marketaux_items, 240, [
         (MA, {"language": "en", "filter_entities": "true", "countries": "us"}),
         (MA, {"language": "en", "filter_entities": "true", "countries": "gb,de,fr"}),
         (MA, {"language": "en", "filter_entities": "true", "countries": "jp,in,sg,hk"}),
     ]),
-    ("FINNHUB_API_KEY", "token", finnhub_items, 10, [("https://finnhub.io/api/v1/news", {"category": "general"})]),
+    ("FINNHUB_API_KEY", "token", finnhub_items, 240, [("https://finnhub.io/api/v1/news", {"category": "general"})]),
 ]
 # shortcut: call times live in memory, so restarts can spend a few extra calls; move to the database if limits bite.
 _last: dict[str, float] = {}
-_turn: dict[str, int] = {}
 
 
 async def _fetch_search(env: str, key_param: str, parse, gap_min: int, queries: list) -> list[dict]:
@@ -254,17 +247,16 @@ async def _fetch_search(env: str, key_param: str, parse, gap_min: int, queries: 
     if not key or time.monotonic() - _last.get(env, -1e9) < gap_min * 60:
         return []
     _last[env] = time.monotonic()
-    n = _turn.get(env, 0)
-    _turn[env] = n + 1
-    url, params = queries[n % len(queries)]
-    try:
-        async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.get(url, params={**params, key_param: key})
-            r.raise_for_status()
-        return [i for i in parse(r.json()) if i["url"] and i["title"]]
-    except Exception as e:
-        print(f"[feeds] {env.split('_')[0].lower()} failed: {type(e).__name__}", flush=True)
-        return []
+    out = []
+    async with httpx.AsyncClient(timeout=15) as c:
+        for url, params in queries:
+            try:  # one failed query keeps the others' stories
+                r = await c.get(url, params={**params, key_param: key})
+                r.raise_for_status()
+                out += [i for i in parse(r.json()) if i["url"] and i["title"]]
+            except Exception as e:
+                print(f"[feeds] {env.split('_')[0].lower()} failed: {type(e).__name__}", flush=True)
+    return out
 
 
 async def fetch_all() -> list[dict]:
