@@ -314,6 +314,8 @@ async def explain(body: ExplainIn, user=Depends(get_current_user)):
 
     try:
         payload = await ex.explain_text(title, text)
+        # Readers control this text, so a second check; if it fails, nothing is shown (fail closed).
+        payload = ex.scrub(payload, frozenset(await ex.advice_in(payload)))
     except ex.OverBudget:
         raise HTTPException(503, OVER_BUDGET)
     except Exception as e:

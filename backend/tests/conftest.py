@@ -100,6 +100,7 @@ CANNED = {
         "words": ["real wages", "tariff"],
     },
     "pick": {"picks": [3, 1, 3, 99, 0]},
+    "advice_check": {"has_advice": False, "advice": []},
     "card": {"is_financial": True, "topic": "rates", "plain_headline": "p", "tldr": "t", "mechanism": "m", "concept": "Interest rates", "region": "americas", "importance": 3, "world": False, "impact": []},
 }
 
@@ -110,15 +111,18 @@ class FakeClaude:
     def __init__(self):
         self.calls = 0
         self.messages = self
+        self.text = "An answer."
+        self.seen: list[dict] = []
 
     async def create(self, **kw):
         self.calls += 1
+        self.seen.append(kw)
         usage = SimpleNamespace(input_tokens=100_000, output_tokens=100_000)
         name = (kw.get("tool_choice") or {}).get("name")
         if name:
             block = SimpleNamespace(type="tool_use", input=dict(CANNED.get(name, {})))
         else:
-            block = SimpleNamespace(type="text", text="An answer.")
+            block = SimpleNamespace(type="text", text=self.text)
         return SimpleNamespace(usage=usage, content=[block])
 
 
