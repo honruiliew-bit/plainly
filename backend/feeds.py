@@ -21,7 +21,6 @@ FEEDS = [
     ("MarketWatch", "http://feeds.marketwatch.com/marketwatch/topstories/"),
     ("MarketWatch Pulse", "http://feeds.marketwatch.com/marketwatch/marketpulse/"),
     ("Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml"),
-    ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex"),
     ("NYT Business", "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml"),
     ("NYT Economy", "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml"),
     ("BBC Business", "http://feeds.bbci.co.uk/news/business/rss.xml"),
@@ -38,10 +37,62 @@ FEEDS = [
     ("ABC Australia", "https://www.abc.net.au/news/feed/51892/rss.xml"),
     ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
     ("France 24", "https://www.france24.com/en/business/rss"),
+    # US everyday money: housing, prices, debt and savings, jobs and pay
+    ("CNBC Personal Finance", "https://www.cnbc.com/id/21324812/device/rss/rss.html"),
+    ("CNBC Real Estate", "https://www.cnbc.com/id/10000115/device/rss/rss.html"),
+    ("NYT Your Money", "https://rss.nytimes.com/services/xml/rss/nyt/YourMoney.xml"),
+    ("NYT Real Estate", "https://rss.nytimes.com/services/xml/rss/nyt/RealEstate.xml"),
+    ("Washington Post Business", "https://feeds.washingtonpost.com/rss/business"),
+    ("CBS MoneyWatch", "https://www.cbsnews.com/latest/rss/moneywatch"),
+    ("Fox Business Personal Finance", "https://moxie.foxbusiness.com/google-publisher/personal-finance.xml"),
+    ("Fox Business Real Estate", "https://moxie.foxbusiness.com/google-publisher/real-estate.xml"),
+    ("Kiplinger", "https://www.kiplinger.com/feeds/all"),
+    ("NerdWallet", "https://www.nerdwallet.com/blog/feed/"),
+    ("CFPB", "https://www.consumerfinance.gov/about-us/newsroom/feed/"),
+    ("HousingWire", "https://www.housingwire.com/feed/"),
+    ("Mortgage News Daily", "https://www.mortgagenewsdaily.com/rss/full"),
+    ("Calculated Risk", "https://www.calculatedriskblog.com/feeds/posts/default"),
+    ("EIA", "https://www.eia.gov/rss/todayinenergy.xml"),
+    ("US Census", "https://www.census.gov/economic-indicators/indicator.xml"),
+    ("Axios", "https://api.axios.com/feed/"),
+    # World: policy, trade, conflict
+    ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml"),
+    ("NYT World", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
+    ("NPR World", "https://feeds.npr.org/1004/rss.xml"),
+    ("Sky News World", "https://feeds.skynews.com/feeds/rss/world.xml"),
+    ("Foreign Policy", "https://foreignpolicy.com/feed/"),
+    ("The Conversation", "https://theconversation.com/us/business/articles.atom"),
+    ("Politico", "https://rss.politico.com/economy.xml"),
+    ("Rest of World", "https://restofworld.org/feed/latest/"),
+    ("WTO", "https://www.wto.org/library/rss/latest_news_e.xml"),
+    ("USTR", "https://ustr.gov/rss.xml"),
+    # Europe
+    ("DW Business", "https://rss.dw.com/rdf/rss-en-bus"),
+    ("DW World", "https://rss.dw.com/rdf/rss-en-world"),
+    ("Euronews Business", "https://www.euronews.com/rss?level=theme&name=business"),
+    ("Euronews", "https://www.euronews.com/rss"),
+    ("Politico Europe", "https://www.politico.eu/feed/"),
+    ("European Commission", "https://ec.europa.eu/commission/presscorner/api/rss?language=en"),
+    ("Irish Times Business", "https://www.irishtimes.com/arc/outboundfeeds/feed-business/?outputType=xml"),
+    ("Sky News Business", "https://feeds.skynews.com/feeds/rss/business.xml"),
+    ("The Local Germany", "https://www.thelocal.de/feeds/rss.php"),
+    ("Le Monde", "https://www.lemonde.fr/en/rss/une.xml"),
+    # Asia-Pacific
+    ("Nikkei Asia", "https://asia.nikkei.com/rss/feed/nar"),
+    ("Straits Times Business", "https://www.straitstimes.com/news/business/rss.xml"),
+    ("Straits Times Asia", "https://www.straitstimes.com/news/asia/rss.xml"),
+    ("Business Times", "https://www.businesstimes.com.sg/rss/top-stories"),
+    ("Economic Times", "https://economictimes.indiatimes.com/rssfeedstopstories.cms"),
+    ("Mint", "https://www.livemint.com/rss/economy"),
+    ("Times of India Business", "https://timesofindia.indiatimes.com/rssfeeds/1898055.cms"),
+    ("Reserve Bank of India", "https://www.rbi.org.in/pressreleases_rss.xml"),
+    ("The Diplomat", "https://thediplomat.com/feed/"),
+    ("Hong Kong Free Press", "https://hongkongfp.com/feed/"),
+    ("Bangkok Post Business", "https://www.bangkokpost.com/rss/data/business.xml"),
 ]
 GUARDIAN_RSS = ("The Guardian", "https://www.theguardian.com/uk/business/rss")  # used until a Guardian API key is set
 # Official releases are public, so their full text is fetched for the card.
-OFFICIAL = {"Federal Reserve", "ECB", "Bank of England"}
+OFFICIAL = {"Federal Reserve", "ECB", "Bank of England", "CFPB", "EIA", "US Census", "USTR"}
 
 TAG = re.compile(r"<[^>]+>")
 SCRIPT = re.compile(r"<(script|style|nav|footer|header|aside)[\s\S]*?</\1>", re.I)
@@ -66,16 +117,17 @@ def _text(el, *names):
 def _parse(xml: str, source: str) -> list[dict]:
     root = ET.fromstring(xml)
     atom = "{http://www.w3.org/2005/Atom}"
-    nodes = root.findall(".//item") or root.findall(f".//{atom}entry")
+    rss1, dc = "{http://purl.org/rss/1.0/}", "{http://purl.org/dc/elements/1.1/}"  # RSS 1.0 (RDF), used by DW and Nikkei
+    nodes = root.findall(".//item") or root.findall(f".//{atom}entry") or root.findall(f".//{rss1}item")
     out = []
     for e in nodes[:12]:
-        title = clean(_text(e, "title", f"{atom}title"))
-        link = _text(e, "link")
+        title = clean(_text(e, "title", f"{atom}title", f"{rss1}title"))
+        link = _text(e, "link", f"{rss1}link")
         if not link:
             a = e.find(f"{atom}link")
             link = a.get("href", "") if a is not None else ""
-        summary = clean(_text(e, "description", f"{atom}summary", f"{atom}content"))
-        raw = _text(e, "pubDate", f"{atom}updated", f"{atom}published")
+        summary = clean(_text(e, "description", f"{atom}summary", f"{atom}content", f"{rss1}description"))
+        raw = _text(e, "pubDate", f"{atom}updated", f"{atom}published", f"{dc}date")
         published = None
         if raw:
             try:

@@ -28,3 +28,12 @@ def test_guardian_results_become_stories_with_full_text():
         "text": "The Bank of Japan raised rates today.",
         "published_at": "2026-12-15T08:00:00+00:00",
     }
+
+
+def test_an_rss1_feed_becomes_stories():
+    xml = """<?xml version="1.0"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <item rdf:about="https://x.example/a"><title>Yen slides</title><link>https://x.example/a</link>
+    <description>Short text</description><dc:date>2026-12-16T08:00:00Z</dc:date></item></rdf:RDF>"""
+    [item] = feeds._parse(xml, "DW")
+    assert (item["title"], item["url"], item["summary"]) == ("Yen slides", "https://x.example/a", "Short text")
+    assert item["published_at"].startswith("2026-12-16T08:00")

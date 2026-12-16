@@ -38,15 +38,19 @@ Plainly is a learning tool for the news. It turns finance and world headlines in
 
 All in `backend/feeds.py`. No scraping: only RSS feeds, official releases and licensed APIs.
 
+About 70 feeds and 800 stories a pull. Each feed gives its newest 12.
+
 | Kind | Sources |
 |---|---|
-| US and UK business | CNBC, MarketWatch, Yahoo Finance, NYT, BBC, NPR |
-| Asia | CNA, SCMP, Japan Times, The Hindu, ABC Australia |
-| World | Al Jazeera, France 24, The Guardian |
-| Central banks | Federal Reserve, ECB, Bank of England. Cards use the full release text |
+| US everyday money | CNBC (personal finance, real estate), NYT (Your Money, real estate), Washington Post, CBS MoneyWatch, Fox Business, Kiplinger, NerdWallet, HousingWire, Mortgage News Daily, Calculated Risk, Axios |
+| US business and economy | CNBC, MarketWatch, NYT, NPR |
+| US official | Federal Reserve, CFPB, EIA, US Census, USTR. Cards use the full release text |
+| World | BBC, NYT World, NPR World, Sky News, Al Jazeera, Foreign Policy, The Conversation, Politico, Rest of World, WTO |
+| Europe | BBC Business, ECB, Bank of England, DW, Euronews, Politico Europe, European Commission, Irish Times, Sky News Business, The Local Germany, Le Monde, France 24 |
+| Asia-Pacific | CNA, SCMP, Japan Times, Nikkei Asia, Straits Times, Business Times, Economic Times, Mint, Times of India, The Hindu, Reserve Bank of India, The Diplomat, Hong Kong Free Press, Bangkok Post, ABC Australia |
 | The Guardian | With `GUARDIAN_API_KEY` set, full article text from the Guardian Open Platform (free developer key, non-commercial use). Without it, the Guardian RSS feed |
 
-The BLS feed was dropped because it refuses automated requests.
+Dropped because they refuse automated requests or have no working feed: BLS, Yahoo Finance, RNZ, Marketplace, Bankrate. Most feeds are free for personal use only: check each publisher's terms before earning money.
 
 ## Setup
 
