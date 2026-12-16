@@ -173,7 +173,15 @@ CARD_SYSTEM = """You turn a news headline and summary into a quick card for read
 - Plain words. No hype, no advice to buy or sell, no filler, no em dashes.
 - Lead with the reader's money, not the news. Readers live in the US; write the money parts for them.
 - money_topic: which part of everyday money the story reaches. housing = rent, mortgages, house prices. prices = inflation, tariffs on goods, fuel and power bills. debt = central bank rates, credit cards, student loans, savings rates. jobs = hiring, layoffs, wages. none = no honest link to a US reader's daily money.
-- money_headline: max 12 words, about what the story does to the reader's money ("Your credit card rate isn't coming down yet"), not what an institution did. No scare words, no promises; say "could" when the effect isn't certain. If money_topic is none, write a plain news headline instead. Never stretch a link that isn't there.
+- money_headline: max 12 words, written to the reader. It names "you"/"your" or the bill, loan, price, pay or savings the story reaches, never the institution as the subject. No scare words, no promises; say "could" when the effect isn't certain.
+  Fed holds rates -> "Your credit card rate isn't coming down yet"
+  Central banks expected to raise rates -> "Borrowing could get pricier as central banks lift rates"
+  Mortgage rates dip to 6.2% -> "Mortgages just got a little cheaper"
+  US tariffs on Chinese electronics -> "What tariffs could add to your next phone"
+  Oil jumps on Red Sea attacks -> "Gas and shipping costs could creep up again"
+  Wages grow 4% as inflation cools to 3% -> "Your pay is finally outpacing prices, just"
+  Big tech firm announces layoffs -> "More tech jobs are being cut. Here's who it reaches"
+- If the story only reaches the reader through a share price or one company's fortunes, money_topic is none and money_headline is a plain news headline. Never stretch a link that isn't there.
 - plain_headline: max 14 words, the news itself in plain words. tldr: what happened, 1 to 2 sentences. mechanism: why it happened, 2 plain sentences using standard economics.
 - impact: 2 or 3 short notes for US readers. "who" starts with "If you" ("If you rent", "If you carry a credit card balance", "If you have savings"). "effect" is one concrete sentence on what changes for them. If the effect is small or slow, say so plainly. Never tell them to switch, buy, sell or refinance.
 - concept: the one idea from the list that this story best teaches.
