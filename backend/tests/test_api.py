@@ -71,3 +71,17 @@ def test_a_card_only_names_an_idea_from_the_list(api, claude):
 
     assert card["concept"] is None
     assert card["region"] == "europe"
+
+
+def test_a_story_with_no_money_link_keeps_its_plain_headline(api, claude):
+    import asyncio
+    from conftest import CANNED
+    before = CANNED["card"]
+    CANNED["card"] = {**before, "money_topic": "made-up", "money_headline": "Your rent could soar", "plain_headline": "Election held"}
+    try:
+        card = asyncio.run(ex.card_text("Headline", "Body"))
+    finally:
+        CANNED["card"] = before
+
+    assert card["money_topic"] == "none"
+    assert card["money_headline"] == "Election held"

@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
 import type { Item } from "@/lib/types";
-import { ideaHref, timeAgo, readMinutes } from "@/lib/types";
-import Link from "next/link";
+import { headline, timeAgo, readMinutes } from "@/lib/types";
 import DeepDive from "./DeepDive";
 
+const MONEY: Record<string, string> = { housing: "Rent and mortgages", prices: "Prices", debt: "Debt and savings", jobs: "Jobs and pay" };
 const DOT: Record<string, string> = { good: "bg-good", bad: "bg-bad", mixed: "bg-mixed", unclear: "bg-mute" };
 
 export default function ExplainCard({
@@ -53,15 +53,9 @@ export default function ExplainCard({
       className={`rise border-t-4 border-ink pt-4 ${open ? "lg:col-span-2" : ""}`}
       style={{ ["--i" as string]: index }}
     >
-      {e.concept && (
-        <Link href={ideaHref(e.concept)} className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-line px-2.5 py-1 text-xs hover:border-ink">
-          <span className="uppercase tracking-[0.14em] font-semibold text-red-ink text-[10px]">The idea</span>
-          {e.concept}
-        </Link>
-      )}
       <div className="flex items-center justify-between gap-3 mb-3">
         <div className="flex items-center gap-2 text-xs text-mute min-w-0">
-          <span className="uppercase tracking-[0.14em] font-semibold text-red-ink">{e.topic}</span>
+          <span className="uppercase tracking-[0.14em] font-semibold text-red-ink">{MONEY[e.money_topic ?? ""] ?? e.topic}</span>
           {it.source && <span className="truncate">· {it.source}</span>}
           {it.published_at && <span className="shrink-0">· {timeAgo(it.published_at)}</span>}
           {it.match && (
@@ -83,47 +77,48 @@ export default function ExplainCard({
         )}
       </div>
 
-      {it.kind === "feed" && (
-        <p className="text-sm mb-2 line-clamp-2">
-          <span className="strike">{it.title}</span>
-        </p>
-      )}
       <h3 className={`font-display opsz font-semibold leading-[1.08] tracking-[-0.02em] ${open ? "text-[34px] sm:text-[44px]" : "text-[26px] sm:text-[30px]"}`}>
-        <span className="hl">{e.plain_headline}</span>
+        <span className="hl">{headline(e)}</span>
       </h3>
-      <p className="mt-3 max-w-3xl font-display text-[17px] leading-[1.55]">{e.tldr}</p>
-      {it.url && (
-        <a
-          href={it.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="press mt-3 inline-flex items-center gap-1 text-sm text-mute hover:text-ink underline underline-offset-4 decoration-line hover:decoration-ink"
-        >
-          {it.source ? `Read the original on ${it.source}` : "Read the original"} <span aria-hidden>↗</span>
-        </a>
+
+      {e.impact.length > 0 && (
+        <section className="mt-4 max-w-3xl" aria-label="What it means for you">
+          <ul className="space-y-2">
+            {e.impact.slice(0, 3).map((m, k) => (
+              <li key={k} className="flex gap-3">
+                <span className={`mt-[9px] h-2 w-2 rounded-full shrink-0 ${DOT[m.direction]}`} />
+                <p className="text-[15.5px] leading-relaxed">
+                  <strong className="font-semibold">{m.who.replace(/[.:]$/, "")}:</strong> {m.effect}
+                </p>
+              </li>
+            ))}
+          </ul>
+          {e.money_topic && <p className="mt-2 text-xs text-mute">Written for readers in the US</p>}
+        </section>
       )}
+
+      <dl className="mt-5 max-w-3xl space-y-3 border-t border-line pt-4">
+        <div>
+          <dt className="text-[11px] uppercase tracking-[0.14em] font-semibold text-red-ink">What happened</dt>
+          <dd className="mt-1 font-display text-[17px] leading-[1.55]">{e.tldr}</dd>
+        </div>
+        {e.mechanism && (
+          <div>
+            <dt className="text-[11px] uppercase tracking-[0.14em] font-semibold text-red-ink">Why</dt>
+            <dd className="mt-1 font-display text-[17px] leading-[1.55]">{e.mechanism}</dd>
+          </div>
+        )}
+      </dl>
 
       {!open && (
         <>
-          {e.impact.length > 0 && (
-            <ul className="mt-4 space-y-2">
-              {e.impact.slice(0, 2).map((m, k) => (
-                <li key={k} className="flex gap-3">
-                  <span className={`mt-[8px] h-2 w-2 rounded-full shrink-0 ${DOT[m.direction]}`} />
-                  <p className="text-sm leading-relaxed text-mute">
-                    <strong className="font-semibold text-ink">{m.who}.</strong> {m.effect}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
           <div className="mt-5 flex items-center gap-3">
             <button
               onClick={start}
               disabled={loading}
               className="step press bg-ink text-paper rounded-full px-5 py-2.5 text-sm font-medium hover:bg-black disabled:opacity-60"
             >
-              {loading ? "Writing the deep dive..." : `Read the deep dive · ${readMinutes(e)} min`}
+              {loading ? "Writing the full story..." : `Read more · ${readMinutes(e)} min`}
             </button>
             {loading && <span className="text-xs text-mute">About 15 seconds the first time</span>}
           </div>
@@ -138,6 +133,27 @@ export default function ExplainCard({
             Close
           </button>
         </>
+      )}
+
+      {(it.kind === "feed" || it.url) && (
+        <footer className="mt-6 border-t border-line pt-3 text-sm text-mute max-w-3xl">
+          {it.kind === "feed" && (
+            <p className="line-clamp-2">
+              <span className="text-[11px] uppercase tracking-[0.14em] font-semibold mr-2">Original headline</span>
+              <span className="strike">{it.title}</span>
+            </p>
+          )}
+          {it.url && (
+            <a
+              href={it.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="press mt-1 inline-flex items-center gap-1 hover:text-ink underline underline-offset-4 decoration-line hover:decoration-ink"
+            >
+              {it.source ? `Read it on ${it.source}` : "Read the original"} <span aria-hidden>↗</span>
+            </a>
+          )}
+        </footer>
       )}
     </article>
   );

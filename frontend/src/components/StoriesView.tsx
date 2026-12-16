@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
-import { ideaHref, timeAgo, type Item } from "@/lib/types";
+import { headline, ideaHref, timeAgo, type Item } from "@/lib/types";
 import ExplainCard, { CardSkeleton } from "./ExplainCard";
 import { useShell } from "./Shell";
 
@@ -15,7 +15,7 @@ const topic = (i: Item) => i.explanation.topic;
 const MONEY = ["rates", "inflation", "jobs", "housing", "policy"];
 const isTech = (i: Item) =>
   /\bAI\b|artificial intelligence|chip|semiconductor|software|cloud|data cent|cyber|quantum|Nvidia|OpenAI|Microsoft|Apple|Google|Amazon|Meta\b|Oracle|Micron/i.test(
-    `${i.explanation.plain_headline} ${i.explanation.tldr}`,
+    `${headline(i.explanation)} ${i.explanation.plain_headline} ${i.explanation.tldr}`,
   );
 // Stories written before world_section existed fall back to a keyword guess.
 const worldSec = (i: Item) =>
@@ -139,7 +139,7 @@ export default function StoriesView() {
           className={`col-start-1 row-start-1 text-left font-display text-[17px] font-semibold leading-snug ${stack ? "" : "sm:col-start-2"}`}
         >
           <Big i={i} />
-          <span className="u">{i.explanation.plain_headline}</span>
+          <span className="u">{headline(i.explanation)}</span>
         </button>
         <span className={`col-start-1 row-start-2 whitespace-nowrap ${stack ? "" : "sm:col-start-3 sm:row-start-1 sm:text-right"}`}>
           <Teaches i={i} />
@@ -156,12 +156,12 @@ export default function StoriesView() {
         <button onClick={() => toggle(i.id)} className="text-left">
           {size === "lead" ? (
             <h2 className="mt-2.5 mb-3 font-display opsz font-semibold text-[clamp(30px,3.6vw,44px)] leading-[1.05] tracking-[-0.025em]">
-              <span className="hl">{i.explanation.plain_headline}</span>
+              <span className="hl">{headline(i.explanation)}</span>
             </h2>
           ) : (
             <h3 className={`mt-2 mb-1.5 font-display font-semibold leading-tight ${size === "band" ? "text-[26px] tracking-[-0.015em]" : "text-[21px]"}`}>
               <Big i={i} />
-              <span className="u">{i.explanation.plain_headline}</span>
+              <span className="u">{headline(i.explanation)}</span>
             </h3>
           )}
         </button>

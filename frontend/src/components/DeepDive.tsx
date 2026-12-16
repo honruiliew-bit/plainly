@@ -3,13 +3,12 @@
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
 import type { Item } from "@/lib/types";
+import { ideaHref } from "@/lib/types";
 import Rich from "./Rich";
 import PersonalImpact from "./PersonalImpact";
 import Link from "next/link";
 import { useProfile } from "@/lib/profileContext";
 
-const DOT: Record<string, string> = { good: "bg-good", bad: "bg-bad", mixed: "bg-mixed", unclear: "bg-mute" };
-const LABEL: Record<string, string> = { good: "Helps", bad: "Hurts", mixed: "Mixed", unclear: "Unclear" };
 
 type QA = { q: string; a: string };
 
@@ -53,20 +52,14 @@ export default function DeepDive({ item }: { item: Item }) {
         ))}
       </div>
 
-      <section className="mt-9">
-        <h4 className="font-display text-[22px] leading-snug tracking-tight mb-3">What it means for you</h4>
-        <ul className="space-y-3">
-          {e.impact.map((m, k) => (
-            <li key={k} className="flex gap-3">
-              <span className={`mt-[9px] h-2 w-2 rounded-full shrink-0 ${DOT[m.direction]}`} />
-              <p className="text-[15.5px] leading-relaxed">
-                <strong className="font-semibold">{m.who}.</strong> {m.effect}{" "}
-                <span className="text-xs text-mute">({LABEL[m.direction]})</span>
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {e.concept && (
+        <p className="mt-9 text-[15px]">
+          New to {e.concept.toLowerCase()}?{" "}
+          <Link href={ideaHref(e.concept)} className="underline underline-offset-4 decoration-line hover:decoration-ink">
+            Learn the idea in 3 minutes
+          </Link>
+        </p>
+      )}
 
       {e.jargon.length > 0 && (
         <details className="mt-8 group">

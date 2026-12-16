@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import type { BriefingResponse, Item, Profile } from "@/lib/types";
+import { headline } from "@/lib/types";
 import { useProfile } from "@/lib/profileContext";
 import ExplainCard, { CardSkeleton } from "@/components/ExplainCard";
 import { useShell, EXPLAIN_HANDOFF } from "@/components/Shell";
@@ -190,7 +191,7 @@ function Briefing({ counts }: { counts: Counts }) {
                     >
                       <span className="font-display text-[26px] leading-none text-vermilion">{k + 1}</span>
                       <span>
-                        <span className="u font-display text-[17px] font-semibold leading-snug">{st.explanation.plain_headline}</span>
+                        <span className="u font-display text-[17px] font-semibold leading-snug">{headline(st.explanation)}</span>
                         <span className="block mt-1.5 text-[12.5px] text-mute">
                           Teaches <b className="font-semibold text-ink">{lower(it.teaches)}</b>
                         </span>
@@ -338,7 +339,7 @@ function Rail({ counts }: { counts: Counts }) {
                 <li key={it.id} className="py-3 border-b border-line">
                   <p className="text-[10px] uppercase tracking-[0.14em] font-semibold text-mute">{it.explanation.topic}</p>
                   <Link href="/dashboard/saved" className="mt-1 block font-display text-[16px] font-semibold leading-snug">
-                    <span className="u">{it.explanation.plain_headline}</span>
+                    <span className="u">{headline(it.explanation)}</span>
                   </Link>
                 </li>
               ))}

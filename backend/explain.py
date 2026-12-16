@@ -8,6 +8,7 @@ from anthropic import AsyncAnthropic
 MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-4-5")
 IDEAS = json.loads((Path(__file__).parent / "ideas.json").read_text())  # the fixed list every story is matched to
 IDEA_NAMES = [i["name"] for i in IDEAS]
+MONEY_TOPICS = ["housing", "prices", "debt", "jobs", "none"]
 LESSON_VERSION = 3  # bump to invalidate cached explainers when the format changes
 
 SYSTEM = """You write deep-dive explainers on financial and economic news for people with no finance background. The goal: after reading, they understand the issue itself, the ideas underneath it, and exactly how it touches their own life.
@@ -18,7 +19,7 @@ Rules:
 - Facts about the specific event (numbers, dates, names, what was decided) come only from the text given. Never invent them. If something is missing, say so in "unknowns".
 - To explain how things work, use well-established general economics. Teach the underlying concepts and frameworks the story depends on. Example: for inflation, explain demand-pull (too much spending chasing too few goods), cost-push (producers' costs rise and get passed on) and built-in expectations, then say which the story points to and why, or how you would tell. Present frameworks as ways to think about the issue, not as claims about this event unless the text supports it.
 - If the input is a bare headline, a question or a concept with no article, teach the concept and its real-world effects directly, and note in "unknowns" that specifics were not given.
-- 5 to 6 sections, each 90 to 170 words, in short paragraphs separated by a blank line. A good arc: what is happening; the key idea underneath, with the framework; why it is happening (causes); how it travels into everyday life, spelled out as cause, then effect, then your wallet; who gains and who loses; what would change the picture or what to watch. Adapt to the topic.
+- 3 to 4 sections, each 80 to 150 words, in short paragraphs separated by a blank line. The reader has already seen what it means for them, what happened and why, so go deeper: the key idea underneath, with the framework; how it travels into everyday life, spelled out as cause, then effect, then your wallet; what would change the picture or what to watch. Adapt to the topic.
 - Section headings are specific and plain ("Two ways prices can run away"), never generic ("Introduction", "Overview").
 - Speak to the reader as "you" where it helps. Define jargon on first use. Use **bold** on at most two key terms per section.
 - "example" is a concrete scenario with simple round numbers (a $300,000 mortgage, $2,000 rent, $10,000 in savings). Include one on at least three sections, empty string otherwise. Start invented ones with "Say" or "Imagine".
@@ -170,8 +171,11 @@ async def answer_followup(payload: dict, question: str, history: list[dict]) -> 
 CARD_SYSTEM = """You turn a news headline and summary into a quick card for readers with no finance background.
 - Facts about the event come only from the text. Never invent numbers or names.
 - Plain words. No hype, no advice to buy or sell, no filler, no em dashes.
-- plain_headline: max 14 words. tldr: 1 to 2 sentences on what happened and why it matters. mechanism: 2 sentences on the core cause and effect, using standard economics.
-- impact: 2 or 3 groups of ordinary people and how they are affected, concrete (rent, loans, savings, prices, jobs).
+- Lead with the reader's money, not the news. Readers live in the US; write the money parts for them.
+- money_topic: which part of everyday money the story reaches. housing = rent, mortgages, house prices. prices = inflation, tariffs on goods, fuel and power bills. debt = central bank rates, credit cards, student loans, savings rates. jobs = hiring, layoffs, wages. none = no honest link to a US reader's daily money.
+- money_headline: max 12 words, about what the story does to the reader's money ("Your credit card rate isn't coming down yet"), not what an institution did. No scare words, no promises; say "could" when the effect isn't certain. If money_topic is none, write a plain news headline instead. Never stretch a link that isn't there.
+- plain_headline: max 14 words, the news itself in plain words. tldr: what happened, 1 to 2 sentences. mechanism: why it happened, 2 plain sentences using standard economics.
+- impact: 2 or 3 short notes for US readers. "who" starts with "If you" ("If you rent", "If you carry a credit card balance", "If you have savings"). "effect" is one concrete sentence on what changes for them. If the effect is small or slow, say so plainly. Never tell them to switch, buy, sell or refinance.
 - concept: the one idea from the list that this story best teaches.
 - region: where the story mainly happens. americas = US, Canada, Latin America. europe = UK and EU. asia = China, Japan, India and the rest of Asia-Pacific. global only if truly worldwide.
 - importance: 1 to 5, how much the story matters to ordinary people's money or the wider economy. 5 = a central bank decision, a jobs or inflation report, a major tariff or war. 1 = one company's niche product or one stock's options trade.
@@ -187,6 +191,8 @@ CARD_TOOL = {
         "properties": {
             "is_financial": {"type": "boolean"},
             "topic": TOOL["input_schema"]["properties"]["topic"],
+            "money_topic": {"type": "string", "enum": MONEY_TOPICS},
+            "money_headline": {"type": "string"},
             "plain_headline": {"type": "string"},
             "tldr": {"type": "string"},
             "mechanism": {"type": "string"},
@@ -197,7 +203,7 @@ CARD_TOOL = {
             "world": {"type": "boolean"},
             "impact": TOOL["input_schema"]["properties"]["impact"],
         },
-        "required": ["is_financial", "topic", "plain_headline", "tldr", "mechanism", "concept", "region", "importance", "world", "impact"],
+        "required": ["is_financial", "topic", "money_topic", "money_headline", "plain_headline", "tldr", "mechanism", "concept", "region", "importance", "world", "impact"],
     },
 }
 
@@ -205,7 +211,7 @@ CARD_TOOL = {
 async def card_text(title: str, body: str) -> dict:
     msg = await _create(
         model=MODEL,
-        max_tokens=900,
+        max_tokens=1000,
         system=CARD_SYSTEM,
         tools=[CARD_TOOL],
         tool_choice={"type": "tool", "name": "card"},
@@ -216,6 +222,10 @@ async def card_text(title: str, body: str) -> dict:
             out = dict(block.input)
             if out.get("concept") not in IDEA_NAMES:  # the enum is a request, not a guarantee
                 out["concept"] = None
+            if out.get("money_topic") not in MONEY_TOPICS:
+                out["money_topic"] = "none"
+            if out["money_topic"] == "none" or not out.get("money_headline"):
+                out["money_headline"] = out.get("plain_headline", "")
             out["lesson_v"] = LESSON_VERSION
             out["jargon"] = []
             out["unknowns"] = ""

@@ -5,6 +5,8 @@ export type Section = { heading: string; body: string; example: string };
 export type Explanation = {
   is_financial: boolean;
   plain_headline: string;
+  money_headline?: string;
+  money_topic?: "housing" | "prices" | "debt" | "jobs" | "none";
   tldr: string;
   mechanism: string;
   sections?: Section[];
@@ -104,3 +106,6 @@ export type PersonalImpactData = {
   points: { label: string; detail: string; direction: "good" | "bad" | "mixed" | "unclear" }[];
   depends_on: string;
 };
+
+/** The headline readers see: what the story does to their money, else the plain news headline. */
+export const headline = (e: Explanation) => e.money_headline || e.plain_headline;

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-import { ideaHref, timeAgo, type Idea, type Item } from "@/lib/types";
+import { headline, ideaHref, timeAgo, type Idea, type Item } from "@/lib/types";
 import ExplainCard, { CardSkeleton } from "./ExplainCard";
 import { useShell } from "./Shell";
 
@@ -164,7 +164,7 @@ export default function IdeasView({ selected }: { selected: string }) {
                 className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-4 items-baseline py-3.5 border-b border-line text-left"
               >
                 <span className="font-display text-[17px] font-semibold leading-snug">
-                  <span className="u">{it.explanation.plain_headline}</span>
+                  <span className="u">{headline(it.explanation)}</span>
                 </span>
                 <span className="text-[12.5px] text-mute whitespace-nowrap">{timeAgo(it.published_at)}</span>
               </button>

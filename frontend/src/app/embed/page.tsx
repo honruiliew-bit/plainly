@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { publicFetch } from "@/lib/publicApi";
 import type { Item } from "@/lib/types";
-import { timeAgo } from "@/lib/types";
+import { headline, timeAgo } from "@/lib/types";
 
 function Widget() {
   const params = useSearchParams();
@@ -63,7 +63,7 @@ function Widget() {
                   {e.topic} · {timeAgo(it.published_at)}
                 </p>
                 <p className="font-display text-[17px] leading-snug mt-1">
-                  <span className="hl">{e.plain_headline}</span>
+                  <span className="hl">{headline(e)}</span>
                 </p>
               </button>
               {isOpen && (
