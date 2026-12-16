@@ -49,6 +49,8 @@ About 70 feeds and 800 stories a pull. Each feed gives its newest 12.
 | Europe | BBC Business, ECB, Bank of England, DW, Euronews, Politico Europe, European Commission, Irish Times, Sky News Business, The Local Germany, Le Monde, France 24 |
 | Asia-Pacific | CNA, SCMP, Japan Times, Nikkei Asia, Straits Times, Business Times, Economic Times, Mint, Times of India, The Hindu, Reserve Bank of India, The Diplomat, Hong Kong Free Press, Bangkok Post, ABC Australia |
 | The Guardian | With `GUARDIAN_API_KEY` set, full article text from the Guardian Open Platform (free developer key, non-commercial use). Without it, the Guardian RSS feed |
+| Search APIs | GNews, NewsData.io, Marketaux and Finnhub, each with its own key. One query per call, rotating through US money topics, Europe, Asia and world news, spaced to stay inside each free daily limit |
+| US figures | FRED (mortgage rate, Fed rate, credit card rate, prices, groceries, rent, gas, unemployment, pay). Fetched every 6 hours and given to the card writer so notes can quote a real, dated number |
 
 Dropped because they refuse automated requests or have no working feed: BLS, Yahoo Finance, RNZ, Marketplace, Bankrate. Most feeds are free for personal use only: check each publisher's terms before earning money.
 

@@ -5,6 +5,7 @@ import ipaddress
 import os
 import re
 import socket
+import time
 from datetime import datetime, timezone
 from html import unescape
 from urllib.parse import urlparse
@@ -181,9 +182,95 @@ async def _fetch_guardian(key: str) -> list[dict]:
         return []
 
 
+def _iso(s) -> str | None:
+    try:
+        if isinstance(s, (int, float)) or str(s).isdigit():
+            return datetime.fromtimestamp(int(s), timezone.utc).isoformat()
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00").replace(" ", "T")).astimezone(timezone.utc).isoformat()
+    except Exception:
+        return None
+
+
+def _item(source, url, title, summary, published, text="") -> dict:
+    return {"source": source or "News", "url": url, "title": clean(title or ""), "summary": clean(summary or ""), "text": text or "", "published_at": _iso(published)}
+
+
+def gnews_items(j: dict) -> list[dict]:
+    return [_item(a["source"]["name"], a["url"], a["title"], a.get("description"), a.get("publishedAt"), a.get("content")) for a in j.get("articles", [])]
+
+
+def newsdata_items(j: dict) -> list[dict]:  # newsdata dates are UTC without a zone
+    return [_item(a.get("source_name"), a["link"], a["title"], a.get("description"), (a.get("pubDate") or "") + "+00:00") for a in j.get("results") or []]
+
+
+def marketaux_items(j: dict) -> list[dict]:
+    return [_item(a.get("source"), a["url"], a["title"], a.get("description") or a.get("snippet"), a.get("published_at")) for a in j.get("data", [])]
+
+
+def finnhub_items(j: list) -> list[dict]:
+    return [_item(a.get("source"), a["url"], a["headline"], a.get("summary"), a.get("datetime")) for a in j[:20]]
+
+
+GN = "https://gnews.io/api/v4/"
+ND = "https://newsdata.io/api/1/latest"
+MA = "https://api.marketaux.com/v1/news/all"
+_gn = {"lang": "en", "max": 10}
+# (env key, key param, parser, minutes between calls, queries in rotation). Gaps keep each inside its free daily limit:
+# GNews 100 a day, NewsData 200, Marketaux 100.
+SEARCH_APIS = [
+    ("GNEWS_API_KEY", "apikey", gnews_items, 20, [
+        (GN + "top-headlines", {**_gn, "category": "business", "country": "us"}),
+        (GN + "search", {**_gn, "country": "us", "q": '"mortgage rates" OR "rent prices" OR "home prices" OR "housing market"'}),
+        (GN + "search", {**_gn, "country": "us", "q": 'inflation OR "grocery prices" OR "gas prices" OR tariffs'}),
+        (GN + "search", {**_gn, "country": "us", "q": '"credit card" OR "student loans" OR "interest rates" OR "savings account"'}),
+        (GN + "search", {**_gn, "country": "us", "q": 'layoffs OR hiring OR wages OR "jobs report"'}),
+        (GN + "top-headlines", {**_gn, "category": "business", "country": "gb"}),
+        (GN + "top-headlines", {**_gn, "category": "business", "country": "in"}),
+        (GN + "top-headlines", {**_gn, "category": "business", "country": "sg"}),
+        (GN + "top-headlines", {**_gn, "category": "world"}),
+    ]),
+    ("NEWSDATA_API_KEY", "apikey", newsdata_items, 10, [
+        (ND, {"language": "en", "country": "us", "category": "business"}),
+        (ND, {"language": "en", "country": "gb,de,fr,ie,nl", "category": "business"}),
+        (ND, {"language": "en", "country": "jp,cn,in,sg,kr", "category": "business"}),
+        (ND, {"language": "en", "country": "au,hk,my,id,ph", "category": "business"}),
+        (ND, {"language": "en", "country": "us,gb", "category": "politics,world"}),
+        (ND, {"language": "en", "country": "us", "q": "mortgage OR rent OR inflation OR layoffs"}),
+    ]),
+    ("MARKETAUX_API_KEY", "api_token", marketaux_items, 20, [
+        (MA, {"language": "en", "filter_entities": "true", "countries": "us"}),
+        (MA, {"language": "en", "filter_entities": "true", "countries": "gb,de,fr"}),
+        (MA, {"language": "en", "filter_entities": "true", "countries": "jp,in,sg,hk"}),
+    ]),
+    ("FINNHUB_API_KEY", "token", finnhub_items, 10, [("https://finnhub.io/api/v1/news", {"category": "general"})]),
+]
+# shortcut: call times live in memory, so restarts can spend a few extra calls; move to the database if limits bite.
+_last: dict[str, float] = {}
+_turn: dict[str, int] = {}
+
+
+async def _fetch_search(env: str, key_param: str, parse, gap_min: int, queries: list) -> list[dict]:
+    key = os.getenv(env, "")
+    if not key or time.monotonic() - _last.get(env, -1e9) < gap_min * 60:
+        return []
+    _last[env] = time.monotonic()
+    n = _turn.get(env, 0)
+    _turn[env] = n + 1
+    url, params = queries[n % len(queries)]
+    try:
+        async with httpx.AsyncClient(timeout=15) as c:
+            r = await c.get(url, params={**params, key_param: key})
+            r.raise_for_status()
+        return [i for i in parse(r.json()) if i["url"] and i["title"]]
+    except Exception as e:
+        print(f"[feeds] {env.split('_')[0].lower()} failed: {type(e).__name__}", flush=True)
+        return []
+
+
 async def fetch_all() -> list[dict]:
     key = os.getenv("GUARDIAN_API_KEY", "")
     jobs = [_fetch_feed(s, u) for s, u in FEEDS] + [_fetch_guardian(key) if key else _fetch_feed(*GUARDIAN_RSS)]
+    jobs += [_fetch_search(*a) for a in SEARCH_APIS]
     batches = await asyncio.gather(*jobs)
     seen, items = set(), []
     for b in batches:

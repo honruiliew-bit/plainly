@@ -37,3 +37,27 @@ def test_an_rss1_feed_becomes_stories():
     [item] = feeds._parse(xml, "DW")
     assert (item["title"], item["url"], item["summary"]) == ("Yen slides", "https://x.example/a", "Short text")
     assert item["published_at"].startswith("2026-12-16T08:00")
+
+
+def test_search_apis_become_stories():
+    g = feeds.gnews_items({"articles": [{"title": "Rents rise", "url": "https://a.example/1", "description": "d", "content": "c",
+                                         "publishedAt": "2026-12-16T02:15:00Z", "source": {"name": "Reuters"}}]})
+    n = feeds.newsdata_items({"results": [{"title": "HSBC hit", "link": "https://b.example/2", "description": None,
+                                           "pubDate": "2026-12-16 05:27:55", "source_name": "Finimize"}]})
+    f = feeds.finnhub_items([{"headline": "United hires", "url": "https://c.example/3", "summary": "s", "datetime": 1797440401, "source": "CNBC"}])
+    assert [(i["source"], i["title"]) for i in g + n + f] == [("Reuters", "Rents rise"), ("Finimize", "HSBC hit"), ("CNBC", "United hires")]
+    assert g[0]["published_at"].startswith("2026-12-16T02:15") and n[0]["published_at"].startswith("2026-12-16T05:27")
+    assert n[0]["summary"] == ""
+
+
+def test_a_search_api_waits_its_gap_between_calls(monkeypatch):
+    import asyncio
+    monkeypatch.setenv("TEST_API_KEY", "k")
+    feeds._last["TEST_API_KEY"] = feeds.time.monotonic()  # just called
+    assert asyncio.run(feeds._fetch_search("TEST_API_KEY", "k", feeds.gnews_items, 20, [("https://x.example", {})])) == []
+
+
+def test_figures_skip_missing_values():
+    import figures
+    obs = [{"date": "2026-12-11", "value": "."}, {"date": "2026-12-04", "value": "6.214"}]
+    assert figures.line("Average 30-year mortgage rate", "{:.2f}%", obs) == "- Average 30-year mortgage rate: 6.21% (as of 2026-12-04)"

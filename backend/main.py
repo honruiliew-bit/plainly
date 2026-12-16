@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 load_dotenv()
 
 import explain as ex  # noqa: E402  (after load_dotenv so env is set)
+import figures  # noqa: E402
 import feeds  # noqa: E402
 import store  # noqa: E402
 
@@ -433,6 +434,7 @@ async def run_refresh(max_new: int = 40) -> dict:
         existing = await store.select("explainers", {"select": "key", "key": f"in.({','.join(keys)})"}) if keys else []
         have = {r["key"] for r in existing}
         todo = [(k, i) for k, i in keyed if k not in have][:max_new]
+        figs = await figures.latest() if todo else ""
         sem = asyncio.Semaphore(6)
 
         async def build(key: str, i: dict) -> str:
@@ -445,7 +447,7 @@ async def run_refresh(max_new: int = 40) -> dict:
                         pass  # the RSS summary still makes a card
                 try:
                     text = f"{i['title']}. {i['summary']} {body}".strip()[:4000]
-                    payload = await ex.card_text(i["title"], text)
+                    payload = await ex.card_text(i["title"], text, figs)
                 except Exception:
                     return "failed"
                 base = {"key": key, "title": i["title"], "source": i["source"], "url": i["url"], "published_at": i["published_at"]}

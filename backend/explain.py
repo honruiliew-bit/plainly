@@ -189,6 +189,7 @@ CARD_SYSTEM = """You turn a news headline and summary into a quick card for read
 - importance: 1 to 5, how much the story matters to ordinary people's money or the wider economy. 5 = a central bank decision, a jobs or inflation report, a major tariff or war. 1 = one company's niche product or one stock's options trade.
 - world: true only if the story is mainly about governments, trade between countries, elections, conflict or regulation. Central banks, interest rates, inflation and jobs figures are false.
 - world_section, only when world is true: rules = regulators, watchdogs, courts, approvals. trade = tariffs, trade deals, export bans. techpolicy = AI rules, cybersecurity, tech and defence policy. publicmoney = taxes, government spending, public services, strikes. energy = oil, gas, climate and green policy. conflict = elections, war, sanctions, diplomacy.
+- Latest US figures may follow the text. Quote one in a note only when it is exactly what the note is about, with its date ("the average 30-year mortgage rate was 6.2% in the week of Dec 11"). They are background, never facts about the event, and never a forecast.
 - Set is_financial to false only if the story has nothing to do with money, markets, prices, jobs, business or economic policy."""
 
 CARD_TOOL = {
@@ -216,14 +217,14 @@ CARD_TOOL = {
 }
 
 
-async def card_text(title: str, body: str) -> dict:
+async def card_text(title: str, body: str, figures: str = "") -> dict:
     msg = await _create(
         model=MODEL,
         max_tokens=1000,
         system=CARD_SYSTEM,
         tools=[CARD_TOOL],
         tool_choice={"type": "tool", "name": "card"},
-        messages=[{"role": "user", "content": f"Headline: {title}\n\nText:\n{body[:3000]}"}],
+        messages=[{"role": "user", "content": f"Headline: {title}\n\nText:\n{body[:3000]}" + (f"\n\nLatest US figures:\n{figures}" if figures else "")}],
     )
     for block in msg.content:
         if block.type == "tool_use":
