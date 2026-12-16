@@ -276,14 +276,17 @@ def _same(a: set[str], b: set[str]) -> bool:
     return len(shared) / len(a | b) >= 0.5 or (figure and len(shared) >= 2)
 
 
-def dedupe(items: list[dict]) -> list[dict]:
-    """Headlines sharing half their words are one event; the earlier item (RSS before search APIs) wins."""
-    keep: list[tuple[set[str], dict]] = []
+def dedupe(items: list[dict], seen: list[str] = ()) -> list[dict]:
+    """Headlines about one event collapse to the earliest item (RSS before search APIs).
+    Titles in seen (already published) knock out their repeats too."""
+    known = [_words(t) for t in seen]
+    keep = []
     for i in items:
         w = _words(i["title"])
-        if not any(_same(w, k) for k, _ in keep):
-            keep.append((w, i))
-    return [i for _, i in keep]
+        if not any(_same(w, k) for k in known):
+            known.append(w)
+            keep.append(i)
+    return keep
 
 
 def about_india(title: str) -> bool:

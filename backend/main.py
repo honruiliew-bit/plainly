@@ -28,10 +28,16 @@ import store  # noqa: E402
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 CRON_SECRET = os.getenv("CRON_SECRET", "")
-# Morning, afternoon and evening for US readers. Times are HH:MM in REFRESH_TZ.
+# Morning, afternoon and evening in each reader time zone (HH:MM local). The day's stories are split across them,
+# so more zones means more, smaller refreshes at the same cost.
 REFRESH_TIMES = [tuple(map(int, t.split(":"))) for t in os.getenv("REFRESH_TIMES", "07:00,13:00,19:00").split(",")]
-REFRESH_TZ = ZoneInfo(os.getenv("REFRESH_TZ", "America/New_York"))
-STORIES_PER_REFRESH = int(os.getenv("STORIES_PER_REFRESH", "60"))
+REFRESH_ZONES = [ZoneInfo(z.strip()) for z in os.getenv(
+    "REFRESH_TZ", "America/New_York,America/Chicago,America/Denver,America/Los_Angeles").split(",")]
+STORIES_PER_DAY = int(os.getenv("STORIES_PER_DAY", "180"))
+
+
+def per_refresh() -> int:
+    return max(5, STORIES_PER_DAY // (len(REFRESH_TIMES) * len(REFRESH_ZONES)))
 BRIEF_HOUR_UTC = int(os.getenv("BRIEF_HOUR_UTC", "11"))  # 11 UTC = 7am New York (summer)
 AUTO_REFRESH = os.getenv("AUTO_REFRESH", "1") == "1"
 
@@ -427,11 +433,12 @@ async def unsave(body: SaveIn, user=Depends(get_current_user)):
 _refresh_lock = asyncio.Lock()
 
 
-async def run_refresh(max_new: int = STORIES_PER_REFRESH) -> dict:
+async def run_refresh(max_new: int | None = None) -> dict:
     """Pulls every source, has the editor pick the max_new stories that matter most from the last day,
     writes a card for each, and stores the rest as 'skip' so they are never looked at again."""
     if _refresh_lock.locked():
         return {"busy": True}
+    max_new = max_new or per_refresh()
     async with _refresh_lock:
         items = await feeds.fetch_all()
         cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
@@ -444,7 +451,9 @@ async def run_refresh(max_new: int = STORIES_PER_REFRESH) -> dict:
             have |= {r["key"] for r in batch}
         new = [(k, i) for k, i in keyed if k not in have]
         # India is out of scope; repeats of one event and floods from one source are cut around the editor's pick.
-        candidates = feeds.dedupe([dict(i, key=k) for k, i in new if not feeds.about_india(i["title"])])
+        published = [r["title"] for r in await store.select(
+            "explainers", {"kind": "eq.feed", "created_at": f"gte.{cutoff}", "select": "title", "limit": "1000"})]
+        candidates = feeds.dedupe([dict(i, key=k) for k, i in new if not feeds.about_india(i["title"])], seen=published)
         if len(candidates) > max_new:
             try:
                 picks = await ex.pick_stories(candidates, max_new + 30)
@@ -529,9 +538,12 @@ async def make_brief(force: bool = False) -> dict:
 
 
 def _slots(now: datetime) -> list[datetime]:
-    local = now.astimezone(REFRESH_TZ)
-    days = [local.date() + timedelta(days=d) for d in (-1, 0, 1)]
-    return sorted(datetime(d.year, d.month, d.day, h, m, tzinfo=REFRESH_TZ) for d in days for h, m in REFRESH_TIMES)
+    out = []
+    for tz in REFRESH_ZONES:
+        local = now.astimezone(tz).date()
+        for d in (local + timedelta(days=n) for n in (-1, 0, 1)):
+            out += [datetime(d.year, d.month, d.day, h, m, tzinfo=tz) for h, m in REFRESH_TIMES]
+    return sorted(out)
 
 
 def last_slot(now: datetime) -> datetime:
@@ -570,7 +582,7 @@ def _check_secret(x_cron_secret: str | None):
 
 
 @app.post("/refresh")
-async def refresh(max_new: int = STORIES_PER_REFRESH, x_cron_secret: str | None = Header(default=None)):
+async def refresh(max_new: int | None = None, x_cron_secret: str | None = Header(default=None)):
     _check_secret(x_cron_secret)
     return await run_refresh(max_new)
 

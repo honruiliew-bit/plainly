@@ -23,15 +23,28 @@ def test_refresh_writes_only_the_picked_stories_and_skips_the_rest(api, db, monk
     assert kinds == ["feed", "feed", "skip", "skip", "skip"]
 
 
-def test_slots_are_morning_afternoon_and_evening():
-    now = datetime(2026, 12, 16, 15, 0, tzinfo=NY)
-    assert main.last_slot(now) == datetime(2026, 12, 16, 13, 0, tzinfo=NY)
-    assert main.next_slot(now) == datetime(2026, 12, 16, 19, 0, tzinfo=NY)
-    early = datetime(2026, 12, 16, 6, 0, tzinfo=NY)
-    assert main.last_slot(early) == datetime(2026, 12, 15, 19, 0, tzinfo=NY)
+def test_each_us_time_zone_gets_its_morning_afternoon_and_evening(monkeypatch):
+    zones = [ZoneInfo(z) for z in ("America/New_York", "America/Los_Angeles")]
+    monkeypatch.setattr(main, "REFRESH_ZONES", zones)
+    now = datetime(2026, 12, 16, 8, 0, tzinfo=NY)  # 8am New York, 5am Los Angeles
+    assert main.last_slot(now) == datetime(2026, 12, 16, 7, 0, tzinfo=NY)
+    assert main.next_slot(now) == datetime(2026, 12, 16, 7, 0, tzinfo=zones[1])  # 10am New York
+    assert len({t for t in main._slots(now) if t.date() == now.date()}) >= 6
 
 
-def test_a_restart_does_not_refresh_again_if_this_slot_already_ran(db):
+def test_stories_per_refresh_split_the_daily_total(monkeypatch):
+    monkeypatch.setattr(main, "REFRESH_ZONES", [NY] * 1 + [ZoneInfo("America/Los_Angeles")])
+    assert main.per_refresh() == 180 // 6
+
+
+def test_an_event_already_published_today_is_not_written_again():
+    import feeds
+    items = [{"source": "S", "title": "UK inflation unchanged at 3.6% in November"}, {"source": "S", "title": "Fed holds rates steady"}]
+    assert [i["title"] for i in feeds.dedupe(items, seen=["UK inflation holds at 3.6%"])] == ["Fed holds rates steady"]
+
+
+def test_a_restart_does_not_refresh_again_if_this_slot_already_ran(db, monkeypatch):
+    monkeypatch.setattr(main, "REFRESH_ZONES", [NY])
     db.tables["explainers"] = [{"key": "k", "kind": "feed", "payload": {}, "created_at": "2026-12-16T18:30:00+00:00"}]
     assert asyncio.run(main.slot_done(datetime(2026, 12, 16, 15, 0, tzinfo=NY)))  # 13:00 NY is 18:00 UTC
     assert not asyncio.run(main.slot_done(datetime(2026, 12, 16, 20, 0, tzinfo=NY)))
